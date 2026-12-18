@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { colors } from '@/theme/colors';
+import { brand, palettes } from '@/theme/tokens';
 
 function luminance(hex: string): number {
   const channels = [1, 3, 5].map((i) => {
@@ -18,13 +18,22 @@ describe('WCAG AA text contrast (4.5:1)', () => {
   it.each(['light', 'dark'] as const)(
     '%s theme text on its surfaces',
     (mode) => {
-      const theme = colors[mode];
-      for (const background of [theme.background, theme.surface]) {
+      const theme = palettes[mode];
+      for (const background of [
+        theme.background,
+        theme.surface,
+        theme.input,
+        theme.header,
+      ]) {
         for (const text of [
           theme.textPrimary,
           theme.textSecondary,
-          theme.textHint,
-          theme.accentBlue,
+          theme.textMuted,
+          theme.accent,
+          theme.sky,
+          theme.success,
+          theme.warning,
+          theme.danger,
         ]) {
           expect(contrast(text, background)).toBeGreaterThanOrEqual(4.5);
         }
@@ -32,14 +41,20 @@ describe('WCAG AA text contrast (4.5:1)', () => {
     },
   );
 
-  it('white text on badge and button backgrounds', () => {
-    for (const background of [
-      colors.accentBlue,
-      colors.accentGreen,
-      colors.accentRed,
-      colors.navy,
+  it('text on the navy brand surfaces', () => {
+    for (const text of [
+      brand.onNavy,
+      brand.onNavyMuted,
+      brand.onNavySky,
+      brand.onNavySuccess,
     ]) {
-      expect(contrast(colors.white, background)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(text, brand.navy)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('white text on red and navy buttons', () => {
+    for (const background of [brand.red, brand.redPressed, brand.navy]) {
+      expect(contrast(brand.white, background)).toBeGreaterThanOrEqual(4.5);
     }
   });
 });

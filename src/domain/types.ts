@@ -42,6 +42,7 @@ export type Favorite = {
 };
 
 export type OfferFilter = {
+  search?: string;
   fromDate?: string | null;
   toDate?: string | null;
   categories?: readonly string[];

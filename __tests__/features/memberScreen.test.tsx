@@ -33,7 +33,7 @@ describe('guest favorites', () => {
   it('shows a login prompt instead of toggling', async () => {
     await renderWithQuery(<OffersScreen />);
     await screen.findByText('Ski trip in the Alps');
-    await fireEvent.press(screen.getAllByLabelText('Toggle favorite')[0]);
+    await fireEvent.press(screen.getAllByLabelText('Save to favorites')[0]);
     expect(
       screen.getByText(/Please log in to add offers to your favorites/),
     ).toBeTruthy();
@@ -50,6 +50,7 @@ describe('member offers screen', () => {
     expect(screen.getAllByText('SOLD OUT')[0]).toBeTruthy();
     expect(screen.getAllByText('AVAILABLE').length).toBeGreaterThan(0);
     expect(screen.getByText('Coming Soon')).toBeTruthy();
+    expect(screen.queryByText('Members see prices')).toBeNull();
   });
 
   it('toggles a favorite and filters by favorites only', async () => {
@@ -57,18 +58,20 @@ describe('member offers screen', () => {
     await useFavoritesStore.getState().load('ana');
     await renderWithQuery(<OffersScreen />);
     await screen.findByText('Ski trip in the Alps');
-    await fireEvent.press(screen.getAllByLabelText('Toggle favorite')[0]);
+    await fireEvent.press(screen.getAllByLabelText('Save to favorites')[0]);
     expect(useFavoritesStore.getState().ids).toHaveLength(1);
+    expect(screen.getAllByLabelText('Remove from favorites')).toHaveLength(1);
 
-    await fireEvent.press(screen.getByText('Filter Offers'));
+    await fireEvent.press(screen.getByText('Filters'));
     expect(screen.getByText('Price Range')).toBeTruthy();
+    expect(screen.getByText('Most places left')).toBeTruthy();
     await fireEvent(
       screen.getByLabelText('Favorites Only'),
       'valueChange',
       true,
     );
-    await fireEvent.press(screen.getByText('Apply'));
-    expect(screen.getAllByLabelText('Toggle favorite')).toHaveLength(1);
+    expect(screen.getAllByLabelText('Remove from favorites')).toHaveLength(1);
+    expect(screen.queryByLabelText('Save to favorites')).toBeNull();
   });
 });
 

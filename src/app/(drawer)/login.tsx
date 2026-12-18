@@ -1,30 +1,21 @@
 import { useState } from 'react';
-import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
-import { Image } from 'expo-image';
-import { Eye, EyeOff } from 'lucide-react-native';
+import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { ClubLogo } from '@/components/brand/Brand';
+import { AppText } from '@/components/ui/AppText';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { Screen } from '@/components/ui/Screen';
+import { TextField } from '@/components/ui/TextField';
 import { authErrorKey } from '@/features/auth/errors';
 import { login } from '@/features/auth/session';
-import { colors } from '@/theme/colors';
-import { useAppTheme } from '@/theme/useAppTheme';
 
 export default function LoginScreen() {
   const { t } = useTranslation();
-  const theme = useAppTheme();
   const router = useRouter();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [passwordVisible, setPasswordVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [touched, setTouched] = useState(false);
@@ -46,122 +37,64 @@ export default function LoginScreen() {
     }
   };
 
-  const inputStyle = [
-    styles.input,
-    { color: theme.textPrimary, backgroundColor: theme.surface },
-  ];
-
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={styles.container}
+      style={styles.flex}
     >
-      <Image
-        source={require('../../../assets/skimanijaci-logo.png')}
-        style={styles.logo}
-        contentFit="contain"
-        accessibilityLabel={t('drawer.logoAlt')}
-      />
-      <TextInput
-        accessibilityLabel={t('auth.username')}
-        placeholder={t('auth.username')}
-        placeholderTextColor={theme.textHint}
-        autoCapitalize="none"
-        autoCorrect={false}
-        value={username}
-        onChangeText={setUsername}
-        style={inputStyle}
-      />
-      <View
-        style={[
-          styles.passwordField,
-          {
-            borderColor: colors.neutralGray,
-            backgroundColor: theme.surface,
-          },
-        ]}
-      >
-        <TextInput
-          accessibilityLabel={t('auth.password')}
-          placeholder={t('auth.password')}
-          placeholderTextColor={theme.textHint}
-          secureTextEntry={!passwordVisible}
-          autoCapitalize="none"
-          value={password}
-          onChangeText={setPassword}
-          onSubmitEditing={() => void submit()}
-          style={[styles.passwordInput, { color: theme.textPrimary }]}
-        />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t(
-            passwordVisible ? 'auth.hidePassword' : 'auth.showPassword',
+      <Screen maxWidth={440} contentContainerStyle={styles.centered}>
+        <Card style={styles.card}>
+          <View style={styles.brand}>
+            <ClubLogo size={64} />
+            <View style={styles.flex}>
+              <AppText variant="h2" accessibilityRole="header">
+                {t('auth.title')}
+              </AppText>
+              <AppText variant="small" tone="muted">
+                {t('auth.subtitle')}
+              </AppText>
+            </View>
+          </View>
+          <TextField
+            label={t('auth.username')}
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="username"
+            value={username}
+            onChangeText={setUsername}
+            error={
+              touched && username.trim() === '' ? t('auth.requiredField') : null
+            }
+          />
+          <TextField
+            label={t('auth.password')}
+            secure
+            autoCapitalize="none"
+            autoComplete="current-password"
+            value={password}
+            onChangeText={setPassword}
+            onSubmitEditing={() => void submit()}
+            error={touched && password === '' ? t('auth.requiredField') : null}
+          />
+          {error && (
+            <AppText variant="small" tone="danger" accessibilityRole="alert">
+              {error}
+            </AppText>
           )}
-          accessibilityState={{ selected: passwordVisible }}
-          onPress={() => setPasswordVisible((visible) => !visible)}
-          style={styles.passwordVisibilityButton}
-        >
-          {passwordVisible ? (
-            <EyeOff size={20} color={theme.textSecondary} />
-          ) : (
-            <Eye size={20} color={theme.textSecondary} />
-          )}
-        </Pressable>
-      </View>
-      {touched && missing && (
-        <Text style={styles.error}>{t('auth.requiredField')}</Text>
-      )}
-      {error && (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {error}
-        </Text>
-      )}
-      <Pressable
-        accessibilityRole="button"
-        disabled={busy}
-        onPress={() => void submit()}
-        style={[styles.button, busy && styles.disabled]}
-      >
-        {busy ? (
-          <ActivityIndicator color={colors.white} />
-        ) : (
-          <Text style={styles.buttonText}>{t('auth.loginButton')}</Text>
-        )}
-      </Pressable>
+          <Button
+            label={t('auth.loginButton')}
+            loading={busy}
+            onPress={() => void submit()}
+          />
+        </Card>
+      </Screen>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 24, gap: 12, justifyContent: 'center' },
-  logo: { width: 120, height: 120, alignSelf: 'center', marginBottom: 8 },
-  input: {
-    borderWidth: 1,
-    borderColor: colors.neutralGray,
-    borderRadius: 8,
-    padding: 12,
-  },
-  passwordField: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingRight: 4,
-  },
-  passwordInput: { flex: 1, minWidth: 0, padding: 12 },
-  passwordVisibilityButton: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  error: { color: colors.accentRed },
-  button: {
-    backgroundColor: colors.accentBlue,
-    padding: 14,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  disabled: { opacity: 0.6 },
-  buttonText: { color: colors.white, fontWeight: '700' },
+  flex: { flex: 1 },
+  centered: { justifyContent: 'center' },
+  card: { padding: 28, gap: 18 },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 14 },
 });

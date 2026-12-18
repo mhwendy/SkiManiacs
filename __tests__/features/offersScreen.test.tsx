@@ -5,8 +5,6 @@ import { describe, expect, it, jest } from '@jest/globals';
 import '@/i18n';
 import { useLanguageStore } from '@/state/languageStore';
 import { useAuthStore } from '@/state/authStore';
-import { colors } from '@/theme/colors';
-import { FilterSheet } from '@/features/offers/FilterSheet';
 import OffersScreen from '@/app/(drawer)';
 import ContactsScreen from '@/app/(drawer)/contacts';
 import TermsScreen from '@/app/(drawer)/terms';
@@ -19,29 +17,6 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('expo-image', () => ({ Image: 'View' }));
 
-describe('filter sheet', () => {
-  it('closes when the backdrop is pressed', async () => {
-    useLanguageStore.getState().setLanguage('en');
-    const onClose = jest.fn();
-
-    await render(
-      <FilterSheet
-        member={false}
-        filter={{}}
-        sort="date"
-        categories={[]}
-        locations={[]}
-        onApply={jest.fn()}
-        onClose={onClose}
-      />,
-    );
-
-    await fireEvent.press(screen.getByLabelText('Close'));
-
-    expect(onClose).toHaveBeenCalledTimes(1);
-  });
-});
-
 function renderWithQuery(ui: React.ReactElement) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
@@ -51,6 +26,9 @@ function renderWithQuery(ui: React.ReactElement) {
   );
 }
 
+const TITLES =
+  /Ski trip in the Alps|Weekend on Kopaonik|Past excursion|Summer camp/;
+
 describe('guest offers screen', () => {
   it('lists offers by date without price or availability, flags past ones', async () => {
     useLanguageStore.getState().setLanguage('en');
@@ -58,44 +36,61 @@ describe('guest offers screen', () => {
     await screen.findByText('Ski trip in the Alps');
 
     const titles = screen
-      .getAllByText(
-        /Ski trip in the Alps|Weekend on Kopaonik|Past excursion|Summer camp/,
-      )
+      .getAllByText(TITLES)
       .map((node) => node.props.children);
-    expect(titles).toHaveLength(4);
-    expect(titles[0]).toBe('Ski trip in the Alps');
-    expect(titles.indexOf('Past excursion')).toBeGreaterThan(
-      titles.indexOf('Weekend on Kopaonik'),
-    );
-    expect(titles.indexOf('Summer camp')).toBeGreaterThan(
-      titles.indexOf('Past excursion'),
-    );
+    expect(titles).toEqual([
+      'Ski trip in the Alps',
+      'Weekend on Kopaonik',
+      'Past excursion',
+      'Summer camp',
+    ]);
 
     expect(
-      screen.queryByText(/PAST|RSD|AVAILABLE|SOLD OUT|Coming Soon/),
+      screen.queryByText(/PAST|RSD|AVAILABLE|SOLD OUT|Coming Soon|€/),
     ).toBeNull();
-    expect(screen.queryByText('Favorites Only')).toBeNull();
-    expect(screen.getAllByText('☆')[0].props.style.color).toBe(
-      colors.accentGold,
-    );
+    expect(screen.getAllByText('Members see prices')).toHaveLength(4);
+    expect(screen.getByText('15 Jan 2027 to 22 Jan 2027')).toBeTruthy();
+    expect(screen.getAllByLabelText('Save to favorites')).toHaveLength(4);
   });
 
-  it('filters by category chip and clears all', async () => {
+  it('hides member-only filters from guests', async () => {
     useLanguageStore.getState().setLanguage('en');
     await renderWithQuery(<OffersScreen />);
     await screen.findByText('Ski trip in the Alps');
 
-    await fireEvent.press(screen.getByText('Filter Offers'));
+    await fireEvent.press(screen.getByText('Filters'));
+    expect(screen.getByText('Date Range')).toBeTruthy();
     expect(screen.queryByText('Price Range')).toBeNull();
     expect(screen.queryByText('Available Only')).toBeNull();
-    await fireEvent.press(screen.getAllByText('Camp').at(-1)!);
-    await fireEvent.press(screen.getByText('Apply'));
+    expect(screen.queryByText('Sort By')).toBeNull();
 
+    await fireEvent.press(screen.getByLabelText('Close filters'));
+    expect(screen.queryByText('Date Range')).toBeNull();
+  });
+
+  it('filters by category tab and search, then clears', async () => {
+    useLanguageStore.getState().setLanguage('en');
+    await renderWithQuery(<OffersScreen />);
+    await screen.findByText('Ski trip in the Alps');
+
+    await fireEvent.press(screen.getByRole('tab', { name: 'Camp' }));
     expect(screen.queryByText('Ski trip in the Alps')).toBeNull();
     expect(screen.getByText('Summer camp')).toBeTruthy();
+    expect(screen.getByText('1 offer')).toBeTruthy();
 
+    await fireEvent.press(screen.getByRole('tab', { name: 'All' }));
+    await fireEvent.changeText(
+      screen.getByLabelText('Search offers'),
+      'kopaonik',
+    );
+    expect(
+      screen.getAllByText(TITLES).map((node) => node.props.children),
+    ).toEqual(['Weekend on Kopaonik']);
+
+    await fireEvent.changeText(screen.getByLabelText('Search offers'), 'zzz');
+    expect(screen.getByText('No matching ski trips')).toBeTruthy();
     await fireEvent.press(screen.getByText('Clear All'));
-    expect(screen.getByText('Ski trip in the Alps')).toBeTruthy();
+    expect(screen.getAllByText(TITLES)).toHaveLength(4);
   });
 });
 
@@ -110,17 +105,23 @@ describe('login screen', () => {
     await fireEvent.press(screen.getByLabelText('Hide password'));
     expect(screen.getByLabelText('Password').props.secureTextEntry).toBe(true);
   });
+
+  it('asks for both fields before submitting', async () => {
+    useLanguageStore.getState().setLanguage('en');
+    await render(<LoginScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Log in' }));
+    expect(screen.getAllByText('This field is required')).toHaveLength(2);
+  });
 });
 
 describe('guest offer details', () => {
   it('shows membership contact details before opening the phone app', async () => {
     useLanguageStore.getState().setLanguage('en');
-    const openURL = jest
-      .spyOn(Linking, 'openURL')
-      .mockResolvedValue(undefined);
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
 
     await renderWithQuery(<OfferDetailScreen />);
     await screen.findByText('Ski trip in the Alps');
+    expect(screen.queryByText(/€|AVAILABLE/)).toBeNull();
     await fireEvent.press(screen.getByText('How to get membership'));
 
     expect(
@@ -136,15 +137,14 @@ describe('guest offer details', () => {
     openURL.mockRestore();
   });
 
-  it('shows the favorite prompt when a guest taps the detail star', async () => {
+  it('shows the favorite prompt when a guest taps the favorite button', async () => {
     useLanguageStore.getState().setLanguage('en');
     useAuthStore.getState().clearUser();
 
     await renderWithQuery(<OfferDetailScreen />);
     await screen.findByText('Ski trip in the Alps');
-    expect(screen.getByText('☆')).toBeTruthy();
 
-    await fireEvent.press(screen.getByLabelText('Toggle favorite'));
+    await fireEvent.press(screen.getByLabelText('Save to favorites'));
 
     expect(
       screen.getByText(
@@ -160,6 +160,7 @@ describe('static screens', () => {
     await render(<ContactsScreen />);
     expect(screen.getByText('+381 600 218 657')).toBeTruthy();
     expect(screen.getByText('info@skimanijaci.com')).toBeTruthy();
+    expect(screen.getAllByText('@skimanijaci')).toHaveLength(2);
   });
 
   it('renders terms in the selected language', async () => {

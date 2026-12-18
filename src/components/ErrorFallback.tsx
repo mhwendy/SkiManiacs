@@ -1,7 +1,9 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { TriangleAlert } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '@/theme/useAppTheme';
-import { colors } from '@/theme/colors';
+import { AppText } from './ui/AppText';
+import { Button } from './ui/Button';
 
 export function reportError(error: unknown) {
   // Logging only; no crash-reporting service is configured.
@@ -20,23 +22,14 @@ export function ErrorFallback({ error, retry }: Props) {
       style={[styles.container, { backgroundColor: theme.background }]}
       accessibilityRole="alert"
     >
-      <Text
-        accessibilityRole="header"
-        style={[styles.title, { color: theme.textPrimary }]}
-      >
+      <TriangleAlert size={32} color={theme.accent} />
+      <AppText variant="h2" accessibilityRole="header" style={styles.center}>
         {t('app.errorTitle')}
-      </Text>
-      <Text style={[styles.body, { color: theme.textSecondary }]}>
+      </AppText>
+      <AppText variant="body" tone="secondary" style={styles.center}>
         {t('app.errorBody')}
-      </Text>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('app.retry')}
-        onPress={retry}
-        style={[styles.button, { backgroundColor: colors.navy }]}
-      >
-        <Text style={styles.buttonText}>{t('app.retry')}</Text>
-      </Pressable>
+      </AppText>
+      <Button variant="navy" label={t('app.retry')} onPress={retry} />
     </View>
   );
 }
@@ -49,14 +42,5 @@ const styles = StyleSheet.create({
     padding: 24,
     gap: 12,
   },
-  title: { fontSize: 20, fontWeight: '700', textAlign: 'center' },
-  body: { fontSize: 16, textAlign: 'center' },
-  button: {
-    minHeight: 48,
-    paddingHorizontal: 24,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  buttonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
+  center: { textAlign: 'center' },
 });

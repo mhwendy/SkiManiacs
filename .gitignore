@@ -42,3 +42,6 @@ api/.env
 # generated native folders
 /ios
 /android
+
+# Firebase deploy cache
+.firebase/

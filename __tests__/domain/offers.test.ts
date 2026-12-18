@@ -7,7 +7,9 @@ import {
   localize,
   sanitizeFilter,
   sortByDate,
+  sortByPlaces,
   sortByPrice,
+  sortOffers,
 } from '@/domain/offers';
 import type { Offer, User } from '@/domain/types';
 
@@ -190,4 +192,39 @@ describe('offer domain rules', () => {
       favoritesOnly: false,
     });
   });
+});
+
+describe('search and sorting', () => {
+  it('matches every search term against titles, places, categories and dates in both languages', () => {
+    const ids = (search: string) =>
+      applyFilters(offers, { search }, 'en', null).map((offer) => offer.id);
+    expect(ids('future')).toEqual(['future']);
+    expect(ids('ALPS offer')).toEqual(['past', 'future']);
+    expect(ids('skijanje')).toEqual(['past', 'future']);
+    expect(ids('2026-12')).toEqual(['future']);
+    expect(ids('   ')).toHaveLength(3);
+    expect(ids('nowhere')).toEqual([]);
+  });
+
+  it('sorts members by places or price and everyone else by date', () => {
+    const today = '2026-06-01';
+    expect(sortByPlaces(offers).map((offer) => offer.id)).toEqual([
+      'past',
+      'future',
+      'undated',
+    ]);
+    expect(
+      sortOffers(offers, 'high-to-low', true, today).map((offer) => offer.id),
+    ).toEqual(['future', 'past', 'undated']);
+    expect(
+      sortOffers(offers, 'high-to-low', false, today).map((offer) => offer.id),
+    ).toEqual(sortByDate(offers, today).map((offer) => offer.id));
+  });
+});
+
+it('finds offers by dates typed in the displayed formats', () => {
+  const ids = (search: string) =>
+    applyFilters(offers, { search }, 'en', null).map((offer) => offer.id);
+  expect(ids('01.12.2026.')).toEqual(['future']);
+  expect(ids('1 dec 2026')).toEqual(['future']);
 });

@@ -1,6 +1,8 @@
+import { formatDate, isIsoDate } from './dates';
 import type { Language, Offer, OfferFilter, User } from './types';
 
 export type PriceSortOrder = 'low-to-high' | 'high-to-low';
+export type SortMode = 'date' | PriceSortOrder | 'places';
 
 export type GuestOffer = Omit<
   Offer,
@@ -23,20 +25,6 @@ export function isAvailable(availablePlaces: string | null): boolean {
     places >= -2_147_483_648 &&
     places <= 2_147_483_647 &&
     places > 0
-  );
-}
-
-function isIsoDate(value: string | null): value is string {
-  if (value === null || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return false;
-  }
-
-  const [year, month, day] = value.split('-').map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return (
-    date.getUTCFullYear() === year &&
-    date.getUTCMonth() === month - 1 &&
-    date.getUTCDate() === day
   );
 }
 
@@ -73,6 +61,53 @@ export function sortByPrice(
       b.priceAmount ?? (order === 'low-to-high' ? Number.POSITIVE_INFINITY : 0);
     return order === 'low-to-high' ? aPrice - bPrice : bPrice - aPrice;
   });
+}
+
+export function availablePlacesCount(offer: Offer): number {
+  return isAvailable(offer.availablePlaces) ? Number(offer.availablePlaces) : 0;
+}
+
+export function sortByPlaces(offers: readonly Offer[]): Offer[] {
+  return [...offers].sort(
+    (a, b) => availablePlacesCount(b) - availablePlacesCount(a),
+  );
+}
+
+// Members may sort by price or places; everyone else always sees date order.
+export function sortOffers(
+  offers: readonly Offer[],
+  mode: SortMode,
+  member: boolean,
+  today: string,
+): Offer[] {
+  if (!member || mode === 'date') return sortByDate(offers, today);
+  return mode === 'places' ? sortByPlaces(offers) : sortByPrice(offers, mode);
+}
+
+function matchesSearch(offer: Offer, query: string): boolean {
+  const haystack = [
+    offer.title_sr,
+    offer.title_en,
+    offer.location_sr,
+    offer.location_en,
+    offer.category_sr,
+    offer.category_en,
+    offer.startDate,
+    offer.endDate,
+    // Also the displayed forms, so "15.01.2027." or "15 Jan" match.
+    ...[offer.startDate, offer.endDate].flatMap((date) => [
+      formatDate(date, 'sr'),
+      formatDate(date, 'en'),
+    ]),
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLocaleLowerCase();
+  return query
+    .toLocaleLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((term) => haystack.includes(term));
 }
 
 export function localize(
@@ -129,6 +164,12 @@ export function applyFilters(
   const effectiveFilter = sanitizeFilter(filter, user);
 
   return offers.filter((offer) => {
+    if (
+      effectiveFilter.search &&
+      !matchesSearch(offer, effectiveFilter.search)
+    ) {
+      return false;
+    }
     if (
       effectiveFilter.fromDate &&
       (!offer.startDate || offer.startDate < effectiveFilter.fromDate)

@@ -2,11 +2,9 @@ import { describe, expect, it } from '@jest/globals';
 import { mockOffers } from '@/api/mockOffers';
 import {
   filterOptions,
-  hasActiveFilter,
-  isValidFilterDate,
+  hasPanelFilter,
   offerImages,
   toGuestView,
-  todayIso,
 } from '@/features/offers/helpers';
 
 describe('offer helpers', () => {
@@ -19,10 +17,6 @@ describe('offer helpers', () => {
     expect(guest.availablePlaces).toBeNull();
     expect(guest.applicationDeadline).toBeNull();
     expect(guest.title_sr).toBe(mockOffers[0].title_sr);
-  });
-
-  it('formats today as a local ISO date', () => {
-    expect(todayIso(new Date(2027, 0, 5))).toBe('2027-01-05');
   });
 
   it('lists only the present images in order', () => {
@@ -38,12 +32,15 @@ describe('offer helpers', () => {
     expect(sr.locations).toContain('Kopaonik - Srbija');
   });
 
-  it('detects active filters and validates dates', () => {
-    expect(hasActiveFilter({})).toBe(false);
-    expect(hasActiveFilter({ categories: [] })).toBe(false);
-    expect(hasActiveFilter({ fromDate: '2027-01-01' })).toBe(true);
-    expect(isValidFilterDate('2027-02-29')).toBe(false);
-    expect(isValidFilterDate('2028-02-29')).toBe(true);
-    expect(isValidFilterDate('1.1.2027')).toBe(false);
+  it('detects active panel filters, counting member-only ones only for members', () => {
+    expect(hasPanelFilter({}, true)).toBe(false);
+    expect(hasPanelFilter({ locations: [] }, true)).toBe(false);
+    expect(hasPanelFilter({ fromDate: '2027-01-01' }, false)).toBe(true);
+    expect(hasPanelFilter({ search: 'alps', categories: ['Camp'] }, true)).toBe(
+      false,
+    );
+    expect(hasPanelFilter({ availableOnly: true }, false)).toBe(false);
+    expect(hasPanelFilter({ availableOnly: true }, true)).toBe(true);
+    expect(hasPanelFilter({ minPrice: 0 }, true)).toBe(true);
   });
 });

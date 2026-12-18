@@ -8,7 +8,7 @@ import {
   withAuth,
 } from '@/features/auth/session';
 import { useFavoritesStore } from '@/features/favorites/favoritesStore';
-import { deleteAccount } from '@/app/(drawer)/account';
+import { deleteAccount } from '@/features/auth/account';
 import { MockApiClient } from '@/api/mockClient';
 import { useAuthStore } from '@/state/authStore';
 import { secureStorage } from '@/storage/secure';

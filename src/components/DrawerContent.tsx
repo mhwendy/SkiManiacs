@@ -1,100 +1,307 @@
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import type { ComponentType } from 'react';
+import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Constants from 'expo-constants';
-import { Image } from 'expo-image';
-import {
-  DrawerContentScrollView,
-  DrawerItem,
-  DrawerItemList,
-  type DrawerContentComponentProps,
-} from 'expo-router/drawer';
+import type { DrawerContentComponentProps } from 'expo-router/drawer';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
+import {
+  Contact,
+  ExternalLink,
+  FileText,
+  House,
+  LogIn,
+  LogOut,
+  Monitor,
+  Moon,
+  ShieldCheck,
+  Snowflake,
+  Star,
+  Sun,
+  UserRound,
+  X,
+} from 'lucide-react-native';
+import { AlpineRidge, ClubLogo } from '@/components/brand/Brand';
+import { AppText } from '@/components/ui/AppText';
+import { Segmented } from '@/components/ui/Segmented';
+import { CLUB_WEBSITE } from '@/content/contacts';
+import { seasonLabel } from '@/domain/dates';
+import { clearSession } from '@/features/auth/session';
+import { useFavoritesStore } from '@/features/favorites/favoritesStore';
 import { useAuthStore } from '@/state/authStore';
 import { useLanguageStore } from '@/state/languageStore';
-import { colors } from '@/theme/colors';
-import { useAppTheme } from '@/theme/useAppTheme';
+import { useThemeStore, type ThemePreference } from '@/state/themeStore';
+import { brand, fonts, radius } from '@/theme/tokens';
+import { useAppTheme, useLayout } from '@/theme/useAppTheme';
 
-export function DrawerContent(props: DrawerContentComponentProps) {
+type Icon = ComponentType<{ size?: number; color?: string }>;
+type NavItem = { route: string; labelKey: string; icon: Icon; badge?: number };
+
+export function DrawerContent({
+  state,
+  navigation,
+}: DrawerContentComponentProps) {
   const { t } = useTranslation();
   const theme = useAppTheme();
-  const user = useAuthStore((state) => state.user);
-  const language = useLanguageStore((state) => state.language);
-  const setLanguage = useLanguageStore((state) => state.setLanguage);
+  const insets = useSafeAreaInsets();
+  const { permanentSidebar } = useLayout();
+  const user = useAuthStore((s) => s.user);
+  const favoritesCount = useFavoritesStore((s) => s.ids.length);
+  const language = useLanguageStore((s) => s.language);
+  const setLanguage = useLanguageStore((s) => s.setLanguage);
+  const preference = useThemeStore((s) => s.preference);
+  const setPreference = useThemeStore((s) => s.setPreference);
+  const activeRoute = state.routeNames[state.index];
   const version = Constants.expoConfig?.version ?? '1.0.0';
 
+  const go = (route: string) => {
+    navigation.navigate(route);
+    if (!permanentSidebar) navigation.closeDrawer();
+  };
+
+  const logout = () => {
+    void clearSession();
+    go('index');
+  };
+
+  const primary: NavItem[] = [
+    { route: 'index', labelKey: 'navigation.home', icon: House },
+    ...(user
+      ? [
+          {
+            route: 'favorites',
+            labelKey: 'navigation.favorites',
+            icon: Star,
+            badge: favoritesCount,
+          },
+        ]
+      : []),
+    { route: 'contacts', labelKey: 'navigation.contacts', icon: Contact },
+    ...(user && !user.isAdmin
+      ? [{ route: 'account', labelKey: 'navigation.account', icon: UserRound }]
+      : []),
+  ];
+  const secondary: NavItem[] = [
+    { route: 'terms', labelKey: 'navigation.terms', icon: FileText },
+    { route: 'privacy', labelKey: 'navigation.privacy', icon: ShieldCheck },
+  ];
+
+  const renderItem = (
+    key: string,
+    label: string,
+    ItemIcon: Icon,
+    onPress: () => void,
+    active = false,
+    badge?: number,
+  ) => {
+    const color = active ? theme.accent : theme.textSecondary;
+    return (
+      <Pressable
+        key={key}
+        accessibilityRole="button"
+        accessibilityState={{ selected: active }}
+        onPress={onPress}
+        style={({ pressed }) => [
+          styles.item,
+          active && { backgroundColor: theme.activeNavBackground },
+          pressed && !active && { backgroundColor: theme.surfaceMuted },
+        ]}
+      >
+        <ItemIcon size={18} color={color} />
+        <AppText
+          numberOfLines={1}
+          style={[
+            styles.itemLabel,
+            { color: active ? theme.accent : theme.textPrimary },
+          ]}
+        >
+          {label}
+        </AppText>
+        {badge ? (
+          <AppText variant="mono" tone="muted">
+            {badge}
+          </AppText>
+        ) : null}
+      </Pressable>
+    );
+  };
+
+  const themeOptions: { value: ThemePreference; label: string; icon: Icon }[] =
+    [
+      { value: 'system', label: t('drawer.themeSystem'), icon: Monitor },
+      { value: 'light', label: t('drawer.themeLight'), icon: Sun },
+      { value: 'dark', label: t('drawer.themeDark'), icon: Moon },
+    ];
+
   return (
-    <DrawerContentScrollView {...props}>
-      <View style={styles.header}>
+    <View style={[styles.container, { backgroundColor: theme.header }]}>
+      <View style={[styles.header, { paddingTop: insets.top + 24 }]}>
+        <AlpineRidge height={80} />
         <View style={styles.brandRow}>
-          <Image
-            source={require('../../assets/skimanijaci-logo.png')}
-            style={styles.logo}
-            contentFit="contain"
-            accessibilityLabel={t('drawer.logoAlt')}
-          />
+          <ClubLogo size={56} />
           <View style={styles.brandCopy}>
-            <Text style={styles.appName}>{t('app.title')}</Text>
-            <Text style={styles.username}>
+            <AppText variant="h3" tone="onNavy">
+              {t('app.title')}
+            </AppText>
+            <AppText variant="caption" tone="onNavyMuted" numberOfLines={1}>
               {user
                 ? t('drawer.loggedInAs', { username: user.username })
                 : t('drawer.guestUser')}
-            </Text>
+            </AppText>
+          </View>
+          {!permanentSidebar && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('navigation.closeMenu')}
+              onPress={() => navigation.closeDrawer()}
+              style={styles.close}
+            >
+              <X size={20} color={brand.onNavyMuted} />
+            </Pressable>
+          )}
+        </View>
+        <View style={styles.headerFooter}>
+          <Pressable
+            accessibilityRole="link"
+            onPress={() => void Linking.openURL(CLUB_WEBSITE.url)}
+            style={styles.inline}
+          >
+            <AppText variant="caption" tone="onNavySky">
+              {CLUB_WEBSITE.label}
+            </AppText>
+            <ExternalLink size={12} color={brand.onNavySky} />
+          </Pressable>
+          <View style={styles.inline}>
+            <Snowflake size={12} color={brand.onNavySky} />
+            <AppText variant="caption" tone="onNavyMuted">
+              {t('hero.seasonStat', { season: seasonLabel() })}
+            </AppText>
           </View>
         </View>
-        <Pressable
-          accessibilityRole="link"
-          onPress={() => void Linking.openURL(t('contact.websiteUrl'))}
-        >
-          <Text style={styles.website}>{t('contact.websiteUrl')}</Text>
-        </Pressable>
-        <Text style={styles.version}>{t('drawer.version', { version })}</Text>
       </View>
-      <DrawerItemList {...props} />
-      <View style={styles.language}>
-        <Text style={[styles.languageTitle, { color: theme.textSecondary }]}>
-          {t('navigation.language')}
-        </Text>
-        <DrawerItem
-          focused={language === 'sr'}
-          label={t('drawer.languageSerbian')}
-          labelStyle={{ color: theme.textPrimary }}
-          onPress={() => setLanguage('sr')}
-        />
-        <DrawerItem
-          focused={language === 'en'}
-          label={t('drawer.languageEnglish')}
-          labelStyle={{ color: theme.textPrimary }}
-          onPress={() => setLanguage('en')}
-        />
+
+      <ScrollView contentContainerStyle={styles.nav}>
+        {primary.map((item) =>
+          renderItem(
+            item.route,
+            t(item.labelKey),
+            item.icon,
+            () => go(item.route),
+            activeRoute === item.route,
+            item.badge,
+          ),
+        )}
+        {user
+          ? renderItem('logout', t('navigation.logout'), LogOut, logout)
+          : renderItem(
+              'login',
+              t('navigation.login'),
+              LogIn,
+              () => go('login'),
+              activeRoute === 'login',
+            )}
+        <View style={[styles.divider, { backgroundColor: theme.border }]} />
+        {secondary.map((item) =>
+          renderItem(
+            item.route,
+            t(item.labelKey),
+            item.icon,
+            () => go(item.route),
+            activeRoute === item.route,
+          ),
+        )}
+      </ScrollView>
+
+      <View
+        style={[
+          styles.controls,
+          {
+            borderTopColor: theme.border,
+            backgroundColor: theme.background,
+            paddingBottom: insets.bottom + 16,
+          },
+        ]}
+      >
+        <View style={styles.control}>
+          <AppText variant="caption" tone="muted">
+            {t('drawer.appearance')}
+          </AppText>
+          <Segmented
+            accessibilityLabel={t('drawer.appearance')}
+            options={themeOptions}
+            value={preference}
+            onChange={setPreference}
+          />
+        </View>
+        <View style={styles.control}>
+          <AppText variant="caption" tone="muted">
+            {t('navigation.language')}
+          </AppText>
+          <Segmented
+            accessibilityLabel={t('navigation.language')}
+            options={[
+              { value: 'sr', label: t('drawer.languageSerbian') },
+              { value: 'en', label: t('drawer.languageEnglish') },
+            ]}
+            value={language}
+            onChange={setLanguage}
+          />
+        </View>
+        <AppText variant="caption" tone="muted">
+          {t('drawer.version', { version })}
+        </AppText>
       </View>
-    </DrawerContentScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  container: { flex: 1 },
   header: {
-    backgroundColor: colors.navy,
+    backgroundColor: brand.navy,
+    paddingHorizontal: 20,
+    paddingBottom: 18,
+    gap: 16,
+    overflow: 'hidden',
+  },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  brandCopy: { flex: 1, gap: 2 },
+  close: {
+    width: 44,
+    height: 44,
+    marginRight: -10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.1)',
+  },
+  inline: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 },
+  nav: { padding: 12, gap: 4 },
+  item: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 46,
+    paddingHorizontal: 14,
+    borderRadius: radius.md,
+  },
+  itemLabel: {
+    flex: 1,
+    fontFamily: fonts.medium,
+    fontSize: 15,
+    lineHeight: 20,
+  },
+  divider: { height: 1, marginVertical: 10, marginHorizontal: 6 },
+  controls: {
     paddingHorizontal: 16,
-    paddingTop: 20,
-    paddingBottom: 16,
-    gap: 10,
+    paddingTop: 16,
+    gap: 14,
+    borderTopWidth: 1,
   },
-  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  logo: { width: 88, height: 88 },
-  brandCopy: { flex: 1, gap: 4 },
-  appName: { color: colors.white, fontSize: 16, fontWeight: '700' },
-  username: { color: 'rgba(255, 255, 255, 0.9)', fontSize: 13 },
-  website: { color: colors.dark.accentBlue, fontSize: 11, fontWeight: '700' },
-  version: { color: 'rgba(255, 255, 255, 0.7)', fontSize: 10 },
-  language: {
-    marginTop: 8,
-    paddingTop: 8,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: 'rgba(138, 143, 152, 0.3)',
-  },
-  languageTitle: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    fontSize: 12,
-    fontWeight: '700',
-  },
+  control: { gap: 8 },
 });

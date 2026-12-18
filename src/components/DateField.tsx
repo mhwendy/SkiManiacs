@@ -1,12 +1,15 @@
 import { useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import DateTimePicker, {
   type DateTimePickerEvent,
 } from '@react-native-community/datetimepicker';
+import { CalendarDays, X } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
-import { colors } from '@/theme/colors';
+import { formatDate, fromIsoDate, toIsoDate } from '@/domain/dates';
+import { useLanguageStore } from '@/state/languageStore';
+import { fonts, radius } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/useAppTheme';
-import { fromIsoDate, toIsoDate } from './dates';
+import { AppText } from './ui/AppText';
 
 type Props = {
   label: string;
@@ -16,6 +19,7 @@ type Props = {
 
 export function DateField({ label, value, onChange }: Props) {
   const { t } = useTranslation();
+  const language = useLanguageStore((state) => state.language);
   const theme = useAppTheme();
   const [open, setOpen] = useState(false);
 
@@ -27,25 +31,37 @@ export function DateField({ label, value, onChange }: Props) {
 
   return (
     <View style={styles.field}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        onPress={() => setOpen((current) => !current)}
-        style={styles.input}
+      <AppText variant="caption" tone="secondary">
+        {label}
+      </AppText>
+      <View
+        style={[
+          styles.box,
+          { backgroundColor: theme.input, borderColor: theme.border },
+        ]}
       >
-        <Text style={{ color: value ? theme.textPrimary : theme.textHint }}>
-          {value || label}
-        </Text>
-      </Pressable>
-      {value !== '' && (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${label} ${t('filters.clear')}`}
-          onPress={() => onChange('')}
+          accessibilityLabel={label}
+          onPress={() => setOpen((current) => !current)}
+          style={styles.trigger}
         >
-          <Text style={{ color: theme.accentBlue }}>{t('filters.clear')}</Text>
+          <CalendarDays size={16} color={theme.textMuted} />
+          <AppText style={styles.value} tone={value ? 'primary' : 'muted'}>
+            {value ? formatDate(value, language) : t('filters.selectDate')}
+          </AppText>
         </Pressable>
-      )}
+        {value !== '' && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${label} ${t('filters.clear')}`}
+            onPress={() => onChange('')}
+            style={styles.clear}
+          >
+            <X size={16} color={theme.textSecondary} />
+          </Pressable>
+        )}
+      </View>
       {open && (
         <DateTimePicker
           value={fromIsoDate(value) ?? new Date()}
@@ -59,11 +75,27 @@ export function DateField({ label, value, onChange }: Props) {
 }
 
 const styles = StyleSheet.create({
-  field: { flex: 1, gap: 4 },
-  input: {
+  field: { flex: 1, minWidth: 150, gap: 6 },
+  box: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 46,
     borderWidth: 1,
-    borderColor: colors.neutralGray,
-    borderRadius: 8,
-    padding: 10,
+    borderRadius: radius.md,
+  },
+  trigger: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minHeight: 44,
+    paddingHorizontal: 14,
+  },
+  value: { fontFamily: fonts.regular, fontSize: 15 },
+  clear: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

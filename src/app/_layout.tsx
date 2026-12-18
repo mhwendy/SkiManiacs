@@ -1,19 +1,34 @@
 import '@/i18n';
+import { useEffect } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { router, Stack, type ErrorBoundaryProps } from 'expo-router';
-import { ArrowLeft } from 'lucide-react-native';
-import { ErrorFallback } from '@/components/ErrorFallback';
+import { useFonts } from 'expo-font';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { Platform, Pressable } from 'react-native';
-import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ArrowLeft } from 'lucide-react-native';
+import { JetBrainsMono_600SemiBold } from '@expo-google-fonts/jetbrains-mono/600SemiBold';
+import { Outfit_600SemiBold } from '@expo-google-fonts/outfit/600SemiBold';
+import { Outfit_700Bold } from '@expo-google-fonts/outfit/700Bold';
+import { PlusJakartaSans_400Regular } from '@expo-google-fonts/plus-jakarta-sans/400Regular';
+import { PlusJakartaSans_500Medium } from '@expo-google-fonts/plus-jakarta-sans/500Medium';
+import { PlusJakartaSans_600SemiBold } from '@expo-google-fonts/plus-jakarta-sans/600SemiBold';
+import { PlusJakartaSans_700Bold } from '@expo-google-fonts/plus-jakarta-sans/700Bold';
 import { queryClient } from '@/api/queryClient';
+import { ErrorFallback } from '@/components/ErrorFallback';
+import {
+  HeaderIconButton,
+  ThemeToggle,
+  headerOptions,
+} from '@/components/Header';
 import { useSessionBootstrap } from '@/features/auth/useSessionBootstrap';
 import { useLanguageStore } from '@/state/languageStore';
-import { useAppColorScheme } from '@/theme/useAppTheme';
-import { colors } from '@/theme/colors';
+import { useThemeStore } from '@/state/themeStore';
+import { useAppTheme } from '@/theme/useAppTheme';
+
+void SplashScreen.preventAutoHideAsync();
 
 export function ErrorBoundary(props: ErrorBoundaryProps) {
   return <ErrorFallback error={props.error} retry={props.retry} />;
@@ -21,25 +36,39 @@ export function ErrorBoundary(props: ErrorBoundaryProps) {
 
 export default function RootLayout() {
   const { t } = useTranslation();
-  const colorScheme = useAppColorScheme();
+  const theme = useAppTheme();
   const hydrateLanguage = useLanguageStore((state) => state.hydrate);
+  const hydrateTheme = useThemeStore((state) => state.hydrate);
+  const [fontsLoaded, fontError] = useFonts({
+    Outfit_600SemiBold,
+    Outfit_700Bold,
+    PlusJakartaSans_400Regular,
+    PlusJakartaSans_500Medium,
+    PlusJakartaSans_600SemiBold,
+    PlusJakartaSans_700Bold,
+    JetBrainsMono_600SemiBold,
+  });
+  const ready = fontsLoaded || fontError !== null;
   useSessionBootstrap();
+
   useEffect(() => {
     void hydrateLanguage();
-  }, [hydrateLanguage]);
-  const theme = colorScheme === 'dark' ? colors.dark : colors.light;
+    void hydrateTheme();
+  }, [hydrateLanguage, hydrateTheme]);
+
+  useEffect(() => {
+    if (ready) void SplashScreen.hideAsync();
+  }, [ready]);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
+    // Keeps the web page background and native form controls in step with the theme.
+    document.documentElement.style.backgroundColor = theme.background;
+    document.documentElement.style.colorScheme = theme.scheme;
+    document.body.style.backgroundColor = theme.background;
+  }, [theme]);
 
-    const backgroundColor = theme.background;
-    document.documentElement.style.backgroundColor = backgroundColor;
-    document.documentElement.style.colorScheme = colorScheme;
-    document.body.style.backgroundColor = backgroundColor;
-
-    const appRoot = document.getElementById('root');
-    if (appRoot) appRoot.style.backgroundColor = backgroundColor;
-  }, [colorScheme, theme.background]);
+  if (!ready) return null;
 
   return (
     <GestureHandlerRootView
@@ -47,11 +76,10 @@ export default function RootLayout() {
     >
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
-          <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
+          <StatusBar style={theme.scheme === 'dark' ? 'light' : 'dark'} />
           <Stack
             screenOptions={{
-              headerStyle: { backgroundColor: theme.surface },
-              headerTintColor: theme.textPrimary,
+              ...headerOptions(theme),
               contentStyle: { backgroundColor: theme.background },
             }}
           >
@@ -60,30 +88,16 @@ export default function RootLayout() {
               name="offers/[id]"
               options={{
                 title: t('offers.detailTitle'),
-                headerLeft:
-                  Platform.OS === 'web'
-                    ? ({ tintColor, canGoBack }) => (
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityLabel={t('navigation.back')}
-                          hitSlop={8}
-                          onPress={() =>
-                            canGoBack ? router.back() : router.replace('/')
-                          }
-                          style={{
-                            width: 44,
-                            height: 44,
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                          }}
-                        >
-                          <ArrowLeft
-                            size={24}
-                            color={tintColor ?? theme.textPrimary}
-                          />
-                        </Pressable>
-                      )
-                    : undefined,
+                headerLeft: ({ canGoBack }) => (
+                  <HeaderIconButton
+                    icon={ArrowLeft}
+                    label={t('navigation.back')}
+                    onPress={() =>
+                      canGoBack ? router.back() : router.replace('/')
+                    }
+                  />
+                ),
+                headerRight: () => <ThemeToggle />,
               }}
             />
           </Stack>

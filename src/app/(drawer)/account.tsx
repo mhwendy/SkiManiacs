@@ -1,41 +1,30 @@
 import { useState } from 'react';
-import {
-  Alert,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-} from 'react-native';
+import { Alert, Platform, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { validateEmail, validatePassword } from '@/domain/users';
-import { ApiError, type ApiClient } from '@/api/client';
+import { LogIn, Save, Snowflake, Trash2, UserCheck } from 'lucide-react-native';
+import { AlpineRidge, ClubLogo } from '@/components/brand/Brand';
+import { AppText } from '@/components/ui/AppText';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { Screen } from '@/components/ui/Screen';
+import { TextField } from '@/components/ui/TextField';
+import { ApiError } from '@/api/client';
 import { apiClient } from '@/api';
+import { seasonLabel } from '@/domain/dates';
+import { validateEmail, validatePassword } from '@/domain/users';
+import { deleteAccount, displayName } from '@/features/auth/account';
 import { authErrorKey } from '@/features/auth/errors';
-import {
-  applyProfileResult,
-  clearSession,
-  withAuth,
-} from '@/features/auth/session';
-import { useFavoritesStore } from '@/features/favorites/favoritesStore';
+import { applyProfileResult, withAuth } from '@/features/auth/session';
 import { useAuthStore } from '@/state/authStore';
-import { colors } from '@/theme/colors';
-import { useAppTheme } from '@/theme/useAppTheme';
-
-export async function deleteAccount(
-  client: ApiClient = apiClient,
-): Promise<void> {
-  await withAuth((token) => client.deleteMe(token), client);
-  await useFavoritesStore.getState().reset(true);
-  await clearSession();
-}
+import { brand, radius } from '@/theme/tokens';
+import { useLayout } from '@/theme/useAppTheme';
 
 export default function AccountScreen() {
   const { t } = useTranslation();
-  const theme = useAppTheme();
   const router = useRouter();
+  const { wide } = useLayout();
   const user = useAuthStore((state) => state.user);
   const [username, setUsername] = useState(user?.username ?? '');
   const [name, setName] = useState(user?.name ?? '');
@@ -49,9 +38,14 @@ export default function AccountScreen() {
 
   if (user === null) {
     return (
-      <Text style={[styles.pad, { color: theme.textPrimary }]}>
-        {t('auth.required')}
-      </Text>
+      <Screen contentContainerStyle={styles.centered} maxWidth={480}>
+        <EmptyState
+          icon={LogIn}
+          title={t('auth.required')}
+          actionLabel={t('navigation.login')}
+          onAction={() => router.push('/login')}
+        />
+      </Screen>
     );
   }
 
@@ -133,105 +127,178 @@ export default function AccountScreen() {
     ]);
   };
 
-  const field = (
-    key: string,
-    label: string,
-    value: string,
-    onChange: (v: string) => void,
-    extra: Record<string, unknown> = {},
-  ) => (
-    <>
-      <TextInput
-        accessibilityLabel={label}
-        placeholder={label}
-        placeholderTextColor={theme.textHint}
-        value={value}
-        onChangeText={onChange}
-        autoCapitalize="none"
-        style={[
-          styles.input,
-          { color: theme.textPrimary, backgroundColor: theme.surface },
-          errors[key] ? styles.invalid : null,
-        ]}
-        {...extra}
-      />
-      {errors[key] && <Text style={styles.error}>{errors[key]}</Text>}
-    </>
+  const pair = (a: React.ReactNode, b: React.ReactNode) => (
+    <View style={[styles.pair, wide && styles.pairWide]}>
+      <View style={wide && styles.pairItem}>{a}</View>
+      <View style={wide && styles.pairItem}>{b}</View>
+    </View>
   );
 
   return (
-    <ScrollView contentContainerStyle={styles.pad}>
-      <Text style={[styles.heading, { color: theme.textPrimary }]}>
-        {t('account.details')}
-      </Text>
-      {field('username', t('account.username'), username, setUsername)}
-      {field('name', t('account.name'), name, setName)}
-      {field('surname', t('account.surname'), surname, setSurname)}
-      {field('email', t('account.email'), email, setEmail, {
-        keyboardType: 'email-address',
-      })}
-      {field(
-        'currentPassword',
-        t('auth.currentPassword'),
-        currentPassword,
-        setCurrentPassword,
-        { secureTextEntry: true },
-      )}
-      {field(
-        'newPassword',
-        t('auth.newPassword'),
-        newPassword,
-        setNewPassword,
-        {
-          secureTextEntry: true,
-        },
-      )}
-      {errors.form && <Text style={styles.error}>{errors.form}</Text>}
-      {message && <Text style={styles.success}>{message}</Text>}
-      <Pressable
-        accessibilityRole="button"
-        disabled={busy}
-        onPress={() => void save()}
-        style={[styles.button, busy && styles.disabled]}
-      >
-        <Text style={styles.buttonText}>{t('account.save')}</Text>
-      </Pressable>
+    <Screen title={t('account.title')} maxWidth={896}>
+      <View style={styles.memberCard}>
+        <AlpineRidge height={110} />
+        <View style={[styles.memberRow, wide && styles.memberRowWide]}>
+          <View style={styles.memberIdentity}>
+            <ClubLogo size={60} />
+            <View style={styles.flex}>
+              <View style={styles.inline}>
+                <Snowflake size={14} color={brand.onNavySky} />
+                <AppText variant="caption" tone="onNavySky">
+                  {t('account.memberCardTitle')}
+                </AppText>
+              </View>
+              <AppText variant="h1" tone="onNavy">
+                {displayName(user)}
+              </AppText>
+              <AppText variant="caption" tone="onNavyMuted">
+                @{user.username} · {user.email}
+              </AppText>
+            </View>
+          </View>
+          <View style={[styles.memberStatus, wide && styles.memberStatusWide]}>
+            <View style={styles.inline}>
+              <UserCheck size={14} color={brand.onNavySuccess} />
+              <AppText
+                variant="smallStrong"
+                style={{ color: brand.onNavySuccess }}
+              >
+                {t('account.activeMember')}
+              </AppText>
+            </View>
+            <AppText variant="caption" tone="onNavyMuted">
+              {t('hero.seasonStat', { season: seasonLabel() })}
+            </AppText>
+          </View>
+        </View>
+      </View>
 
-      <Text style={[styles.heading, { color: theme.textPrimary }]}>
-        {t('account.deleteTitle')}
-      </Text>
-      <Text style={{ color: theme.textSecondary }}>
-        {t('account.deleteDescription')}
-      </Text>
-      <Pressable
-        accessibilityRole="button"
-        onPress={confirmDelete}
-        style={[styles.button, { backgroundColor: colors.accentRed }]}
-      >
-        <Text style={styles.buttonText}>{t('account.deleteButton')}</Text>
-      </Pressable>
-    </ScrollView>
+      <Card>
+        <AppText variant="h2" accessibilityRole="header">
+          {t('account.details')}
+        </AppText>
+        {pair(
+          <TextField
+            label={t('account.username')}
+            autoCapitalize="none"
+            value={username}
+            onChangeText={setUsername}
+            error={errors.username}
+          />,
+          <TextField
+            label={t('account.email')}
+            autoCapitalize="none"
+            keyboardType="email-address"
+            value={email}
+            onChangeText={setEmail}
+            error={errors.email}
+          />,
+        )}
+        {pair(
+          <TextField
+            label={t('account.name')}
+            value={name}
+            onChangeText={setName}
+            error={errors.name}
+          />,
+          <TextField
+            label={t('account.surname')}
+            value={surname}
+            onChangeText={setSurname}
+            error={errors.surname}
+          />,
+        )}
+        {pair(
+          <TextField
+            label={t('auth.currentPassword')}
+            secure
+            autoCapitalize="none"
+            value={currentPassword}
+            onChangeText={setCurrentPassword}
+            error={errors.currentPassword}
+          />,
+          <TextField
+            label={t('auth.newPassword')}
+            secure
+            autoCapitalize="none"
+            value={newPassword}
+            onChangeText={setNewPassword}
+            error={errors.newPassword}
+          />,
+        )}
+        {errors.form && (
+          <AppText variant="small" tone="danger" accessibilityRole="alert">
+            {errors.form}
+          </AppText>
+        )}
+        {message && (
+          <AppText variant="small" tone="success" accessibilityRole="alert">
+            {message}
+          </AppText>
+        )}
+        <Button
+          icon={Save}
+          label={t('account.save')}
+          loading={busy}
+          onPress={() => void save()}
+          style={styles.end}
+        />
+      </Card>
+
+      <Card>
+        <AppText variant="h2" accessibilityRole="header">
+          {t('account.deleteTitle')}
+        </AppText>
+        <AppText variant="small" tone="secondary">
+          {t('account.deleteDescription')}
+        </AppText>
+        <Button
+          variant="secondary"
+          icon={Trash2}
+          label={t('account.deleteButton')}
+          onPress={confirmDelete}
+          style={styles.end}
+        />
+      </Card>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  pad: { padding: 20, gap: 10 },
-  heading: { fontSize: 18, fontWeight: '700', marginTop: 12 },
-  input: {
-    borderWidth: 1,
-    borderColor: colors.neutralGray,
-    borderRadius: 8,
-    padding: 12,
+  flex: { flex: 1 },
+  centered: { justifyContent: 'center' },
+  inline: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  memberCard: {
+    backgroundColor: brand.navy,
+    borderRadius: radius.lg,
+    padding: 24,
+    overflow: 'hidden',
   },
-  invalid: { borderColor: colors.accentRed },
-  error: { color: colors.accentRed },
-  success: { color: colors.accentGreen },
-  button: {
-    backgroundColor: colors.accentBlue,
-    padding: 14,
-    borderRadius: 8,
+  memberRow: { gap: 20 },
+  memberRowWide: {
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
   },
-  disabled: { opacity: 0.6 },
-  buttonText: { color: colors.white, fontWeight: '700' },
+  memberIdentity: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+    flexShrink: 1,
+  },
+  memberStatus: {
+    gap: 4,
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.1)',
+  },
+  memberStatusWide: {
+    alignItems: 'flex-end',
+    paddingTop: 0,
+    borderTopWidth: 0,
+  },
+  pair: { gap: 16 },
+  pairWide: { flexDirection: 'row' },
+  pairItem: { flex: 1 },
+  end: { alignSelf: 'flex-end' },
 });

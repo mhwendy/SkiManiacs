@@ -1,72 +1,161 @@
-import { Linking, Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import type { ComponentType, ReactNode } from 'react';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { useAppTheme } from '@/theme/useAppTheme';
+import {
+  ExternalLink,
+  Globe,
+  Mail,
+  Phone,
+  UserRound,
+} from 'lucide-react-native';
+import { SocialIcon } from '@/components/brand/SocialIcons';
+import { AppText } from '@/components/ui/AppText';
+import { Card } from '@/components/ui/Card';
+import { Screen } from '@/components/ui/Screen';
+import {
+  CLUB_EMAIL,
+  CLUB_WEBSITE,
+  COORDINATORS,
+  SOCIAL_LINKS,
+  telUrl,
+} from '@/content/contacts';
+import { radius } from '@/theme/tokens';
+import { useAppTheme, useLayout } from '@/theme/useAppTheme';
 
-export const CONTACTS = [
-  {
-    label: 'Email',
-    value: 'info@skimanijaci.com',
-    url: 'mailto:info@skimanijaci.com',
-  },
-  {
-    label: 'Website',
-    value: 'skimanijaci.com',
-    url: 'https://skimanijaci.com/',
-  },
-  { label: 'Pop', value: '+381 600 218 657', url: 'tel:+381600218657' },
-  { label: 'Bata', value: '+381 600 218 654', url: 'tel:+381600218654' },
-  { label: 'Djidja', value: '+381 600 218 658', url: 'tel:+381600218658' },
-  {
-    label: 'Facebook',
-    value: 'SkiManijaci',
-    url: 'https://www.facebook.com/skimanijaci',
-  },
-  {
-    label: 'Instagram',
-    value: '@skimanijaci',
-    url: 'https://www.instagram.com/skimanijaci/',
-  },
-  {
-    label: 'Twitter',
-    value: '@skimanijaci',
-    url: 'https://www.twitter.com/skimanijaci',
-  },
-  {
-    label: 'YouTube',
-    value: 'SkiManijaci Channel',
-    url: 'https://www.youtube.com/channel/UC-o7h3jbdLpe-UDPbU4v9pA',
-  },
-] as const;
+type Icon = ComponentType<{ size?: number; color?: string }>;
 
 export default function ContactsScreen() {
   const { t } = useTranslation();
   const theme = useAppTheme();
+  const { wide } = useLayout();
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <Text style={[styles.title, { color: theme.textPrimary }]}>
-        {t('contact.title')}
-      </Text>
-      {CONTACTS.map((contact) => (
-        <Pressable
-          key={contact.label}
-          accessibilityRole="link"
-          onPress={() => void Linking.openURL(contact.url)}
-          style={[styles.item, { backgroundColor: theme.surface }]}
-        >
-          <Text style={{ color: theme.textSecondary }}>{contact.label}</Text>
-          <Text style={[styles.value, { color: theme.accentBlue }]}>
-            {contact.value}
-          </Text>
-        </Pressable>
-      ))}
-    </ScrollView>
+    <Screen
+      title={t('contact.title')}
+      subtitle={t('contact.subtitle')}
+      maxWidth={1024}
+    >
+      <View style={[styles.columns, wide && styles.columnsWide]}>
+        <View style={[styles.column, wide && styles.flex]}>
+          <Card>
+            <ContactRow
+              icon={Mail}
+              label={t('contact.email')}
+              value={CLUB_EMAIL}
+              url={`mailto:${CLUB_EMAIL}`}
+            />
+            <ContactRow
+              icon={Globe}
+              label={t('contact.website')}
+              value={CLUB_WEBSITE.label}
+              url={CLUB_WEBSITE.url}
+              divider
+            />
+          </Card>
+          <Card>
+            <AppText variant="h3">{t('contact.coordinators')}</AppText>
+            {COORDINATORS.map((coordinator, index) => (
+              <ContactRow
+                key={coordinator.phone}
+                icon={UserRound}
+                label={coordinator.name}
+                value={coordinator.phone}
+                url={telUrl(coordinator.phone)}
+                actionIcon={Phone}
+                divider={index > 0}
+              />
+            ))}
+          </Card>
+        </View>
+        <View style={[styles.column, wide && styles.flex]}>
+          <Card>
+            <AppText variant="h3">{t('contact.social')}</AppText>
+            {SOCIAL_LINKS.map((link, index) => (
+              <ContactRow
+                key={link.label}
+                brandIcon={
+                  <SocialIcon
+                    network={link.network}
+                    color={theme.textPrimary}
+                  />
+                }
+                label={link.label}
+                value={link.value}
+                url={link.url}
+                divider={index > 0}
+              />
+            ))}
+          </Card>
+        </View>
+      </View>
+    </Screen>
+  );
+}
+
+function ContactRow({
+  icon: Icon,
+  brandIcon,
+  label,
+  value,
+  url,
+  actionIcon: ActionIcon = ExternalLink,
+  divider = false,
+}: {
+  icon?: Icon;
+  brandIcon?: ReactNode;
+  label: string;
+  value: string;
+  url: string;
+  actionIcon?: Icon;
+  divider?: boolean;
+}) {
+  const theme = useAppTheme();
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={`${label}: ${value}`}
+      onPress={() => void Linking.openURL(url)}
+      style={({ pressed }) => [
+        styles.row,
+        divider && {
+          borderTopWidth: 1,
+          borderTopColor: theme.border,
+          paddingTop: 16,
+        },
+        pressed && { opacity: 0.7 },
+      ]}
+    >
+      <View style={[styles.rowIcon, { backgroundColor: theme.surfaceMuted }]}>
+        {brandIcon ?? (Icon && <Icon size={18} color={theme.sky} />)}
+      </View>
+      <View style={styles.rowText}>
+        <AppText variant="caption" tone="muted">
+          {label}
+        </AppText>
+        <AppText variant="bodyStrong">{value}</AppText>
+      </View>
+      <ActionIcon size={16} color={theme.textMuted} />
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 16, gap: 12 },
-  title: { fontSize: 24, fontWeight: '700' },
-  item: { padding: 14, borderRadius: 12, gap: 2 },
-  value: { fontSize: 16, fontWeight: '600' },
+  columns: { gap: 20 },
+  columnsWide: { flexDirection: 'row', alignItems: 'flex-start' },
+  column: { gap: 20 },
+  flex: { flex: 1 },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    minHeight: 48,
+  },
+  rowIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rowText: { flex: 1, gap: 2 },
 });

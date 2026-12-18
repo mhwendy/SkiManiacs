@@ -1,33 +1,34 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
   Pressable,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { applyFilters, sortByDate, sortByPrice } from '@/domain/offers';
-import type { OfferFilter } from '@/domain/types';
+import { CloudOff, LogIn, Snowflake } from 'lucide-react-native';
+import { AppText } from '@/components/ui/AppText';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { seasonLabel, todayIso } from '@/domain/dates';
+import { applyFilters, sortOffers, type SortMode } from '@/domain/offers';
+import type { Offer, OfferFilter } from '@/domain/types';
 import { useFavoritesStore } from '@/features/favorites/favoritesStore';
-import { FilterSheet, type SortMode } from '@/features/offers/FilterSheet';
-import { OfferCard } from '@/features/offers/OfferCard';
-import {
-  filterOptions,
-  hasActiveFilter,
-  todayIso,
-} from '@/features/offers/helpers';
+import { FilterBar } from '@/features/offers/FilterBar';
+import { HeroBanner } from '@/features/offers/HeroBanner';
+import { OfferGrid } from '@/features/offers/OfferGrid';
+import { filterOptions } from '@/features/offers/helpers';
 import { useOffers } from '@/features/offers/useOffers';
 import { useAuthStore } from '@/state/authStore';
 import { useLanguageStore } from '@/state/languageStore';
-import { colors } from '@/theme/colors';
-import { useAppTheme } from '@/theme/useAppTheme';
+import { brand, radius } from '@/theme/tokens';
+import { useAppTheme, useLayout } from '@/theme/useAppTheme';
 
 export default function OffersScreen() {
   const { t } = useTranslation();
   const theme = useAppTheme();
+  const { wide } = useLayout();
   const router = useRouter();
   const language = useLanguageStore((state) => state.language);
   const user = useAuthStore((state) => state.user);
@@ -37,8 +38,9 @@ export default function OffersScreen() {
   const { data, isLoading, isError, refetch, isRefetching } = useOffers();
   const [filter, setFilter] = useState<OfferFilter>({});
   const [sort, setSort] = useState<SortMode>('date');
-  const [sheetVisible, setSheetVisible] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [offersY, setOffersY] = useState(0);
+  const list = useRef<FlatList<Offer>>(null);
   const today = todayIso();
 
   const offers = data?.offers;
@@ -47,110 +49,40 @@ export default function OffersScreen() {
     [offers, language],
   );
   const favoriteSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);
-  const visible = useMemo(() => {
-    const filtered = applyFilters(
-      offers ?? [],
-      filter,
-      language,
-      user,
-      favoriteSet,
-    );
-    return member && sort !== 'date'
-      ? sortByPrice(filtered, sort)
-      : sortByDate(filtered, today);
-  }, [offers, filter, language, user, favoriteSet, member, sort, today]);
+  const visible = useMemo(
+    () =>
+      sortOffers(
+        applyFilters(offers ?? [], filter, language, user, favoriteSet),
+        sort,
+        member,
+        today,
+      ),
+    [offers, filter, language, user, favoriteSet, sort, member, today],
+  );
 
   if (isLoading) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator accessibilityLabel={t('offers.loading')} />
+      <View style={[styles.center, { backgroundColor: theme.background }]}>
+        <ActivityIndicator
+          color={theme.accent}
+          accessibilityLabel={t('offers.loading')}
+        />
       </View>
     );
   }
 
   if (isError) {
     return (
-      <View style={styles.center}>
-        <Text style={{ color: theme.textPrimary }}>
-          {t('offers.loadError')}
-        </Text>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => void refetch()}
-          style={styles.retry}
-        >
-          <Text style={{ color: colors.white }}>{t('offers.retry')}</Text>
-        </Pressable>
+      <View style={[styles.center, { backgroundColor: theme.background }]}>
+        <EmptyState
+          icon={CloudOff}
+          title={t('offers.loadError')}
+          actionLabel={t('offers.retry')}
+          onAction={() => void refetch()}
+        />
       </View>
     );
   }
-
-  const chips: { key: string; label: string; clear: () => void }[] = [];
-  if (filter.fromDate) {
-    chips.push({
-      key: 'from',
-      label: t('filters.from', { date: filter.fromDate }),
-      clear: () => setFilter({ ...filter, fromDate: null }),
-    });
-  }
-  if (filter.toDate) {
-    chips.push({
-      key: 'to',
-      label: t('filters.to', { date: filter.toDate }),
-      clear: () => setFilter({ ...filter, toDate: null }),
-    });
-  }
-  for (const category of filter.categories ?? []) {
-    chips.push({
-      key: `c:${category}`,
-      label: category,
-      clear: () =>
-        setFilter({
-          ...filter,
-          categories: filter.categories?.filter((c) => c !== category),
-        }),
-    });
-  }
-  for (const location of filter.locations ?? []) {
-    chips.push({
-      key: `l:${location}`,
-      label: location,
-      clear: () =>
-        setFilter({
-          ...filter,
-          locations: filter.locations?.filter((l) => l !== location),
-        }),
-    });
-  }
-  if (member) {
-    const hasMin = filter.minPrice !== null && filter.minPrice !== undefined;
-    const hasMax = filter.maxPrice !== null && filter.maxPrice !== undefined;
-    if (hasMin || hasMax) {
-      chips.push({
-        key: 'price',
-        label: t('filters.price', {
-          price: `${filter.minPrice ?? ''} - ${filter.maxPrice ?? ''}`,
-        }),
-        clear: () => setFilter({ ...filter, minPrice: null, maxPrice: null }),
-      });
-    }
-    if (filter.availableOnly) {
-      chips.push({
-        key: 'available',
-        label: t('filters.availableOnly'),
-        clear: () => setFilter({ ...filter, availableOnly: false }),
-      });
-    }
-    if (filter.favoritesOnly) {
-      chips.push({
-        key: 'favorites',
-        label: t('filters.favoritesOnly'),
-        clear: () => setFilter({ ...filter, favoritesOnly: false }),
-      });
-    }
-  }
-  const anyActive =
-    chips.length > 0 || (member && hasActiveFilter(filter)) || sort !== 'date';
 
   const onToggleFavorite = (offerId: string) => {
     if (!member) {
@@ -161,152 +93,120 @@ export default function OffersScreen() {
     void toggleFavorite(offerId);
   };
 
-  return (
-    <View style={styles.container}>
+  const resetFilters = () => {
+    setFilter({});
+    setSort('date');
+  };
+
+  const header = (
+    <View style={styles.header}>
       {data?.stale && (
-        <Text style={styles.banner}>
-          {t('offers.syncFailed', { reason: data.reason })}
-        </Text>
+        <View style={[styles.banner, { backgroundColor: brand.red }]}>
+          <AppText variant="small" style={styles.bannerText}>
+            {t('offers.syncFailed', { reason: data.reason })}
+          </AppText>
+        </View>
       )}
       {notice && (
         <Pressable
           accessibilityRole="button"
           onPress={() => router.push('/login')}
+          style={[styles.banner, styles.noticeBanner]}
         >
-          <Text style={[styles.banner, styles.notice]}>
+          <LogIn size={16} color={brand.white} />
+          <AppText variant="small" style={styles.bannerText}>
             {notice} {t('navigation.login')}
-          </Text>
+          </AppText>
         </Pressable>
       )}
-      <View style={styles.toolbar}>
-        <Pressable
-          accessibilityRole="button"
-          hitSlop={12}
-          style={styles.toolbarButton}
-          onPress={() => setSheetVisible(true)}
-        >
-          <Text style={{ color: theme.accentBlue }}>{t('filters.title')}</Text>
-        </Pressable>
-        {anyActive && (
-          <Pressable
-            accessibilityRole="button"
-            hitSlop={12}
-            style={styles.toolbarButton}
-            onPress={() => {
-              setFilter({});
-              setSort('date');
-            }}
-          >
-            <Text style={{ color: theme.accentBlue }}>
-              {t('filters.clearAll')}
-            </Text>
-          </Pressable>
-        )}
-      </View>
-      {chips.length > 0 && (
-        <View style={styles.chips}>
-          {chips.map((chip) => (
-            <Pressable
-              key={chip.key}
-              accessibilityRole="button"
-              accessibilityLabel={`${chip.label}, ${t('filters.clear')}`}
-              onPress={chip.clear}
-              style={[styles.chip, { borderColor: theme.accentBlue }]}
-            >
-              <Text style={{ color: theme.textPrimary }}>{chip.label} ✕</Text>
-            </Pressable>
-          ))}
-        </View>
-      )}
-      <FlatList
-        data={visible}
-        keyExtractor={(offer) => offer.id}
-        refreshing={isRefetching}
-        onRefresh={() => void refetch()}
-        contentContainerStyle={styles.list}
-        ListEmptyComponent={
-          <View style={styles.center}>
-            <Text style={[styles.emptyTitle, { color: theme.textPrimary }]}>
-              {t('offers.empty')}
-            </Text>
-            <Text style={{ color: theme.textSecondary }}>
-              {t('offers.emptyMessage')}
-            </Text>
-          </View>
+      <HeroBanner
+        season={seasonLabel()}
+        offerCount={offers?.length ?? 0}
+        locationCount={options.locations.length}
+        wide={wide}
+        onExplore={() =>
+          list.current?.scrollToOffset({ offset: offersY, animated: true })
         }
-        renderItem={({ item }) => (
-          <OfferCard
-            offer={item}
-            language={language}
-            today={today}
-            member={member}
-            favorite={favoriteSet.has(item.id)}
-            onToggleFavorite={onToggleFavorite}
-          />
-        )}
       />
-      {sheetVisible && (
-        <FilterSheet
+      <View
+        style={styles.section}
+        onLayout={(event) => setOffersY(event.nativeEvent.layout.y)}
+      >
+        <View style={styles.sectionTitle}>
+          <AppText variant="h1" accessibilityRole="header">
+            {t('offers.title')}
+          </AppText>
+          <AppText variant="caption" tone="muted">
+            {t('hero.seasonStat', { season: seasonLabel() })}
+          </AppText>
+        </View>
+        <FilterBar
           member={member}
           filter={filter}
           sort={sort}
           categories={options.categories}
           locations={options.locations}
-          onApply={(nextFilter, nextSort) => {
-            setFilter(nextFilter);
-            setSort(nextSort);
-          }}
-          onClose={() => setSheetVisible(false)}
+          resultCount={visible.length}
+          onChange={setFilter}
+          onSortChange={setSort}
+          onReset={resetFilters}
         />
-      )}
+      </View>
     </View>
+  );
+
+  const filtered = (offers?.length ?? 0) > 0;
+
+  return (
+    <OfferGrid
+      ref={list}
+      offers={visible}
+      language={language}
+      today={today}
+      member={member}
+      favoriteIds={favoriteSet}
+      onToggleFavorite={onToggleFavorite}
+      refreshing={isRefetching}
+      onRefresh={() => void refetch()}
+      header={header}
+      empty={
+        <EmptyState
+          icon={Snowflake}
+          title={filtered ? t('offers.noResultsTitle') : t('offers.empty')}
+          message={
+            filtered ? t('offers.noResultsMessage') : t('offers.emptyMessage')
+          }
+          actionLabel={filtered ? t('filters.clearAll') : undefined}
+          onAction={filtered ? resetFilters : undefined}
+        />
+      }
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
   center: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
   },
-  list: { padding: 16 },
-  toolbar: {
+  header: { gap: 32 },
+  section: { gap: 16 },
+  sectionTitle: {
     flexDirection: 'row',
+    alignItems: 'baseline',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingTop: 12,
-  },
-  toolbarButton: { minHeight: 44, justifyContent: 'center' },
-  chips: {
-    flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
-    paddingHorizontal: 16,
-    paddingTop: 8,
-  },
-  chip: {
-    borderWidth: 1,
-    borderRadius: 16,
-    paddingHorizontal: 12,
-    minHeight: 44,
-    justifyContent: 'center',
   },
   banner: {
-    backgroundColor: colors.accentRed,
-    color: colors.white,
-    padding: 8,
-    textAlign: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 12,
+    borderRadius: radius.md,
   },
-  notice: { backgroundColor: colors.navy },
-  retry: {
-    marginTop: 12,
-    backgroundColor: colors.accentBlue,
-    paddingHorizontal: 16,
-    minHeight: 48,
-    justifyContent: 'center',
-    borderRadius: 8,
-  },
-  emptyTitle: { fontSize: 18, fontWeight: '700', marginBottom: 8 },
+  noticeBanner: { backgroundColor: brand.navy, minHeight: 44 },
+  bannerText: { color: brand.white, flexShrink: 1 },
 });

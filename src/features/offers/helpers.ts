@@ -14,12 +14,6 @@ export function toGuestView(offer: Offer): Offer {
   };
 }
 
-export function todayIso(now: Date = new Date()): string {
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${now.getFullYear()}-${month}-${day}`;
-}
-
 export function offerImages(offer: Offer): string[] {
   return [
     offer.imageUrl,
@@ -47,24 +41,16 @@ export function filterOptions(offers: readonly Offer[], language: Language) {
   };
 }
 
-export function hasActiveFilter(filter: OfferFilter): boolean {
+// Filters inside the expandable panel (search and the category tabs sit outside it).
+export function hasPanelFilter(filter: OfferFilter, member: boolean): boolean {
   return Boolean(
     filter.fromDate ||
     filter.toDate ||
-    filter.categories?.length ||
-    filter.locations?.length,
-  );
-}
-
-export function isValidFilterDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return false;
-  }
-  const [y, m, d] = value.split('-').map(Number);
-  const date = new Date(Date.UTC(y, m - 1, d));
-  return (
-    date.getUTCFullYear() === y &&
-    date.getUTCMonth() === m - 1 &&
-    date.getUTCDate() === d
+    filter.locations?.length ||
+    (member &&
+      (filter.minPrice != null ||
+        filter.maxPrice != null ||
+        filter.availableOnly ||
+        filter.favoritesOnly)),
   );
 }
