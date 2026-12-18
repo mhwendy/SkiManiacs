@@ -6,77 +6,118 @@
     <meta name="robots" content="noindex" />
     <meta
       http-equiv="Content-Security-Policy"
-        content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src https: http://localhost:*; connect-src https: http://localhost:*; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https: blob: http://localhost:*; connect-src https: http://localhost:*; base-uri 'none'; form-action 'none'"
     />
-    <title>SkiManiacs Admin</title>
-    <style>
-      body{font-family:system-ui,sans-serif;margin:0;color:#212121;background:#f5f5f5}
-      header{background:#0B1736;color:#fff;padding:12px 24px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
-      header h1{font-size:1.2rem;margin:0;flex:1}
-      main{max-width:1000px;margin:0 auto;padding:16px 24px}
-      nav button,button{font:inherit;min-height:40px;padding:6px 14px;border-radius:6px;border:1px solid #0B1736;background:#fff;color:#0B1736;cursor:pointer}
-      nav button[aria-current="page"],button.primary{background:#0B1736;color:#fff}
-      button.danger{border-color:#C1272D;color:#C1272D}
-      label{display:block;margin:10px 0 2px;font-weight:600}
-      input,textarea,select{font:inherit;width:100%;box-sizing:border-box;padding:8px;border:1px solid #8A8F98;border-radius:6px}
-      input[type=checkbox]{width:auto;min-height:0}
-      .password-field{display:flex;align-items:center;gap:8px}
-      .password-field input{flex:1;min-width:0}
-      .password-toggle{flex:0 0 44px;width:44px;min-width:44px;padding:6px;display:grid;place-items:center}
-      .password-toggle svg{width:20px;height:20px;display:block}
-      .check{display:flex;gap:8px;align-items:center;margin-top:10px;font-weight:600}
-      .check label{margin:0}
-      table{border-collapse:collapse;width:100%;background:#fff}
-      th,td{text-align:left;padding:8px;border-bottom:1px solid #ddd;vertical-align:top}
-      .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 16px}
-      .card{background:#fff;padding:16px;border-radius:8px;margin:12px 0}
-      .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-      .image-slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:8px}
-      .image-slot{min-width:0;padding:12px;border:1px solid #ddd;border-radius:6px;background:#fff}
-      .image-preview,.image-placeholder{width:100%;height:160px;border-radius:4px}
-      .image-preview{display:block;object-fit:cover;background:#eee}
-      .image-placeholder{display:grid;place-items:center;box-sizing:border-box;padding:12px;border:1px dashed #8A8F98;background:#f0f0f0;color:#616161;text-align:center}
-      .image-url-editor{margin-top:8px}
-      .image-actions{display:flex;gap:8px;margin-top:8px}
-      .image-actions button{flex:1}
-      #status{padding:8px 12px;margin:8px 0;border-radius:6px;min-height:1.2em}
-      #status.error{background:#fde8e8;color:#8a1c1c}
-      #status.ok{background:#e6f4ea;color:#1e5b2f}
-      [hidden]{display:none!important}
-      :focus-visible{outline:3px solid #2196F3;outline-offset:2px}
-    </style>
+    <meta name="theme-color" content="#0B1B36" />
+    <title>Ski Manijaci Admin</title>
+    <link rel="icon" type="image/png" href="logo.png" />
+    <link rel="preload" href="fonts/PlusJakartaSans_400Regular.ttf" as="font" type="font/ttf" crossorigin />
+    <link rel="preload" href="fonts/Outfit_700Bold.ttf" as="font" type="font/ttf" crossorigin />
+    <link rel="stylesheet" href="admin.css?v=1" />
+    <script src="theme.js?v=1"></script>
   </head>
   <body>
-    <header>
-      <h1>SkiManiacs Admin</h1>
-      <nav id="tabs" aria-label="Sections" hidden>
-        <button type="button" data-tab="offers">Offers</button>
-        <button type="button" data-tab="import">CSV import</button>
-        <button type="button" data-tab="users">Users</button>
-      </nav>
-      <button type="button" id="logout" hidden>Log out</button>
-    </header>
-    <main>
-      <div id="status" role="status" aria-live="polite"></div>
-      <section id="login" class="card">
-        <h2>Admin login</h2>
-        <form id="login-form">
-          <label for="login-username">Username</label>
-          <input id="login-username" autocomplete="username" required />
-          <label for="login-password">Password</label>
-          <div class="password-field">
-            <input id="login-password" type="password" autocomplete="current-password" required />
-            <button type="button" class="password-toggle" id="toggle-admin-password" aria-label="Show password" aria-pressed="false">
-              <svg id="admin-password-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.0625 12C3.732 7.944 7.523 5.5 12 5.5s8.268 2.444 9.9375 6.5c-1.6695 4.056-5.46 6.5-9.9375 6.5S3.732 16.056 2.0625 12Z"/><circle cx="12" cy="12" r="3"/></svg>
-              <svg id="admin-password-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path d="M3 3l18 18"/><path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.2A10.7 10.7 0 0 1 12 5c4.5 0 8.3 2.4 10 7a11.8 11.8 0 0 1-3.1 4.2M6.2 6.2A12 12 0 0 0 2 12c1.7 4.6 5.5 7 10 7 1.1 0 2.1-.2 3.1-.5"/></svg>
-            </button>
+    <div class="shell">
+      <aside id="sidebar" class="sidebar" hidden>
+        <div class="brand">
+          <svg class="ridge" viewBox="0 0 1200 180" preserveAspectRatio="none" aria-hidden="true">
+            <path class="fill" d="M0 125 L110 84 L210 118 L345 48 L470 105 L610 34 L735 96 L875 56 L995 104 L1110 62 L1200 94 L1200 180 L0 180 Z" />
+            <path class="line" d="M0 125 L110 84 L210 118 L345 48 L470 105 L610 34 L735 96 L875 56 L995 104 L1110 62 L1200 94" />
+          </svg>
+          <div class="brand-row">
+            <img src="logo.png" alt="Ski Manijaci logo" />
+            <div class="brand-copy">
+              <p class="brand-title">Ski Manijaci</p>
+              <p class="brand-sub" id="whoami"></p>
+              <span class="brand-tag">Admin</span>
+            </div>
           </div>
-          <div class="row"><button class="primary" type="submit">Log in</button></div>
-        </form>
-      </section>
-      <section id="view" hidden></section>
-    </main>
+        </div>
+
+        <nav id="tabs" class="nav" aria-label="Sections">
+          <button type="button" data-tab="offers">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 3 4 8 5-5 5 15H2L8 3z" /></svg>
+            Offers
+          </button>
+          <button type="button" data-tab="import">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" /><path d="M14 2v4a2 2 0 0 0 2 2h4" /><path d="M12 12v6" /><path d="m15 15-3-3-3 3" /></svg>
+            CSV import
+          </button>
+          <button type="button" data-tab="users">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>
+            Users
+          </button>
+          <div class="divider" role="presentation"></div>
+          <a class="nav-link" href="/" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6" /><path d="M10 14 21 3" /><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></svg>
+            Open the app
+          </a>
+        </nav>
+
+        <div class="controls">
+          <div class="control">
+            <span class="control-label" id="appearance-label">Appearance</span>
+            <div class="segmented" role="group" aria-labelledby="appearance-label">
+              <button type="button" data-theme-option="system" aria-pressed="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2" /><path d="M8 21h8" /><path d="M12 17v4" /></svg>
+                Auto
+              </button>
+              <button type="button" data-theme-option="light" aria-pressed="false">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" /></svg>
+                Light
+              </button>
+              <button type="button" data-theme-option="dark" aria-pressed="false">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></svg>
+                Dark
+              </button>
+            </div>
+          </div>
+          <button type="button" class="btn" id="logout">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="m16 17 5-5-5-5" /><path d="M21 12H9" /></svg>
+            Log out
+          </button>
+        </div>
+      </aside>
+
+      <main>
+        <div id="status" role="status" aria-live="polite"></div>
+
+        <section id="login" class="login" aria-labelledby="login-title">
+          <div class="brand">
+            <svg class="ridge" viewBox="0 0 1200 180" preserveAspectRatio="none" aria-hidden="true">
+              <path class="fill" d="M0 125 L110 84 L210 118 L345 48 L470 105 L610 34 L735 96 L875 56 L995 104 L1110 62 L1200 94 L1200 180 L0 180 Z" />
+              <path class="line" d="M0 125 L110 84 L210 118 L345 48 L470 105 L610 34 L735 96 L875 56 L995 104 L1110 62 L1200 94" />
+            </svg>
+            <div class="brand-row">
+              <img src="logo.png" alt="Ski Manijaci logo" />
+              <div>
+                <p class="brand-title">Ski Manijaci</p>
+                <span class="brand-tag">Admin</span>
+              </div>
+            </div>
+          </div>
+          <form id="login-form" class="login-form">
+            <h2 id="login-title">Sign in</h2>
+            <p>Manage offers, images and member accounts.</p>
+            <label for="login-username">Username</label>
+            <input id="login-username" autocomplete="username" required />
+            <label for="login-password">Password</label>
+            <div class="password-field">
+              <input id="login-password" type="password" autocomplete="current-password" required />
+              <button type="button" class="password-toggle" id="toggle-admin-password" aria-label="Show password" aria-pressed="false">
+                <svg id="admin-password-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.0625 12C3.732 7.944 7.523 5.5 12 5.5s8.268 2.444 9.9375 6.5c-1.6695 4.056-5.46 6.5-9.9375 6.5S3.732 16.056 2.0625 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+                <svg id="admin-password-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path d="M3 3l18 18"/><path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.2A10.7 10.7 0 0 1 12 5c4.5 0 8.3 2.4 10 7a11.8 11.8 0 0 1-3.1 4.2M6.2 6.2A12 12 0 0 0 2 12c1.7 4.6 5.5 7 10 7 1.1 0 2.1-.2 3.1-.5"/></svg>
+              </button>
+            </div>
+            <div class="row"><button class="primary btn block" type="submit">Sign in</button></div>
+          </form>
+          <p class="login-foot muted">Administrator accounts only.</p>
+        </section>
+
+        <section id="view" hidden></section>
+      </main>
+    </div>
     <script src="config.js"></script>
-    <script src="admin.js?v=4"></script>
+    <script src="admin.js?v=6"></script>
   </body>
 </html>

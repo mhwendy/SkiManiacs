@@ -101,10 +101,65 @@
     setAdminPasswordVisible(false);
     $('login').hidden = false;
     view.hidden = true;
-    $('tabs').hidden = true;
-    $('logout').hidden = true;
+    $('sidebar').hidden = true;
+    document.body.classList.remove('signed-in');
+    $('whoami').textContent = '';
     view.replaceChildren();
   }
+
+  // Title row shared by every view: optional eyebrow, heading, subtitle, actions.
+  function pageHead(title, subtitle, actions, eyebrow) {
+    return h(
+      'div',
+      { class: 'page-head' },
+      h(
+        'div',
+        {},
+        eyebrow ? h('span', { class: 'eyebrow' }, eyebrow) : '',
+        h('h2', {}, title),
+        subtitle ? h('p', {}, subtitle) : '',
+      ),
+      actions ? h('div', { class: 'row tight' }, actions) : '',
+    );
+  }
+
+  function table(columns, rows, emptyText) {
+    return h(
+      'div',
+      { class: 'table-wrap' },
+      h(
+        'table',
+        {},
+        h(
+          'thead',
+          {},
+          h(
+            'tr',
+            {},
+            columns.map((t) =>
+              t
+                ? h('th', { scope: 'col' }, t)
+                : h('th', { scope: 'col' }, h('span', { class: 'sr-only' }, 'Actions')),
+            ),
+          ),
+        ),
+        h(
+          'tbody',
+          {},
+          rows.length
+            ? rows
+            : h(
+                'tr',
+                {},
+                h('td', { class: 'empty', colspan: columns.length }, emptyText),
+              ),
+        ),
+      ),
+    );
+  }
+
+  const badge = (text, tone) =>
+    h('span', { class: 'badge' + (tone ? ' ' + tone : '') }, text);
 
   async function guard(action) {
     try {
@@ -140,77 +195,89 @@
   async function showOffers() {
     const offers = await request('GET', '/offers');
     view.replaceChildren(
-      h('h2', {}, 'Offers'),
-      h(
-        'div',
-        { class: 'row' },
+      pageHead(
+        'Offers',
+        offers.length === 1 ? '1 offer' : offers.length + ' offers',
         h(
           'button',
           { class: 'primary', type: 'button', onclick: () => offerForm(null) },
           'New offer',
         ),
       ),
-      h(
-        'table',
-        {},
-        h(
-          'thead',
-          {},
+      table(
+        ['ID', 'Offer', 'Dates', 'Price', 'Places', ''],
+        offers.map((o) =>
           h(
             'tr',
             {},
-            ['ID', 'Title', 'Dates', 'Price', 'Places', ''].map((t) =>
-              h('th', { scope: 'col' }, t),
-            ),
-          ),
-        ),
-        h(
-          'tbody',
-          {},
-          offers.map((o) =>
+            h('td', { class: 'mono muted' }, o.id),
             h(
-              'tr',
+              'td',
               {},
-              h('td', {}, o.id),
-              h('td', {}, o.title_sr),
-              h('td', {}, [o.startDate, o.endDate].filter(Boolean).join(' – ')),
+              h('div', { class: 'cell-title' }, o.title_sr),
+              o.location_sr || o.category_sr
+                ? h(
+                    'div',
+                    { class: 'cell-sub' },
+                    [o.location_sr, o.category_sr].filter(Boolean).join(' · '),
+                  )
+                : '',
+            ),
+            h(
+              'td',
+              { class: 'mono' },
+              [o.startDate, o.endDate].filter(Boolean).join(' – '),
+            ),
+            h(
+              'td',
+              {},
+              o.isPriceComingSoon
+                ? badge('Coming soon')
+                : o.priceAmount != null
+                  ? h(
+                      'span',
+                      { class: 'mono' },
+                      o.priceAmount + ' ' + (o.currency || ''),
+                    )
+                  : '',
+            ),
+            h(
+              'td',
+              {},
+              o.availablePlaces == null
+                ? ''
+                : badge(
+                    String(o.availablePlaces),
+                    o.availablePlaces > 0 ? 'success' : 'accent',
+                  ),
+            ),
+            h(
+              'td',
+              { class: 'actions' },
               h(
-                'td',
-                {},
-                o.isPriceComingSoon
-                  ? 'Coming soon'
-                  : o.priceAmount != null
-                    ? o.priceAmount + ' ' + (o.currency || '')
-                    : '',
+                'button',
+                {
+                  type: 'button',
+                  class: 'sm',
+                  'aria-label': 'Edit ' + o.title_sr,
+                  onclick: () => offerForm(o),
+                },
+                'Edit',
               ),
-              h('td', {}, o.availablePlaces ?? ''),
               h(
-                'td',
-                {},
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    'aria-label': 'Edit ' + o.title_sr,
-                    onclick: () => offerForm(o),
-                  },
-                  'Edit',
-                ),
-                ' ',
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    class: 'danger',
-                    'aria-label': 'Delete ' + o.title_sr,
-                    onclick: () => guard(() => removeOffer(o)),
-                  },
-                  'Delete',
-                ),
+                'button',
+                {
+                  type: 'button',
+                  class: 'sm danger',
+                  'aria-label': 'Delete ' + o.title_sr,
+                  onclick: () => guard(() => removeOffer(o)),
+                },
+                'Delete',
               ),
             ),
           ),
         ),
+        'No offers yet. Create one or import a CSV file.',
       ),
     );
   }
@@ -227,6 +294,81 @@
     await request('DELETE', '/offers/' + offer.id);
     say('Offer deleted', 'ok');
     await showOffers();
+  }
+
+  // SVG icons need their own namespace, so h() cannot build them.
+  function icon(paths) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    for (const [key, value] of Object.entries({
+      viewBox: '0 0 24 24',
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-width': '2',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      'aria-hidden': 'true',
+    }))
+      svg.setAttribute(key, value);
+    for (const [tag, attrs] of paths) {
+      const child = document.createElementNS(NS, tag);
+      for (const [key, value] of Object.entries(attrs))
+        child.setAttribute(key, value);
+      svg.append(child);
+    }
+    return svg;
+  }
+
+  const EYE = [
+    ['path', { d: 'M2.0625 12C3.732 7.944 7.523 5.5 12 5.5s8.268 2.444 9.9375 6.5c-1.6695 4.056-5.46 6.5-9.9375 6.5S3.732 16.056 2.0625 12Z' }],
+    ['circle', { cx: '12', cy: '12', r: '3' }],
+  ];
+  const EYE_OFF = [
+    ['path', { d: 'M3 3l18 18' }],
+    ['path', { d: 'M10.6 10.6a2 2 0 0 0 2.8 2.8' }],
+    ['path', { d: 'M9.9 5.2A10.7 10.7 0 0 1 12 5c4.5 0 8.3 2.4 10 7a11.8 11.8 0 0 1-3.1 4.2M6.2 6.2A12 12 0 0 0 2 12c1.7 4.6 5.5 7 10 7 1.1 0 2.1-.2 3.1-.5' }],
+  ];
+
+  // Password input with a show/hide toggle, like the sign-in form.
+  function passwordField(id, label, required) {
+    const input = h('input', {
+      id,
+      type: 'password',
+      autocomplete: 'new-password',
+      required: !!required,
+    });
+    const eye = icon(EYE);
+    const eyeOff = icon(EYE_OFF);
+    eyeOff.setAttribute('hidden', '');
+    const toggle = h(
+      'button',
+      {
+        type: 'button',
+        class: 'password-toggle',
+        'aria-label': 'Show password',
+        'aria-pressed': 'false',
+        'aria-controls': id,
+        onclick: () => {
+          const visible = input.type === 'password';
+          input.type = visible ? 'text' : 'password';
+          toggle.setAttribute('aria-pressed', String(visible));
+          toggle.setAttribute(
+            'aria-label',
+            visible ? 'Hide password' : 'Show password',
+          );
+          eye.toggleAttribute('hidden', visible);
+          eyeOff.toggleAttribute('hidden', !visible);
+        },
+      },
+      eye,
+      eyeOff,
+    );
+    return h(
+      'div',
+      {},
+      h('label', { for: id }, label),
+      h('div', { class: 'password-field' }, input, toggle),
+    );
   }
 
   function field(id, label, type, value, required) {
@@ -359,7 +501,6 @@
         'button',
         {
           type: 'button',
-          class: 'primary',
           'aria-label': (initialUrl ? 'Change' : 'Choose') + ' picture ' + (index + 1),
           onclick: () => fileInput.click(),
         },
@@ -416,7 +557,6 @@
       'button',
       {
         type: 'button',
-        class: 'primary',
         onclick: () => {
           const slot = imageSlots.find((image) => image.element.hidden);
           if (!slot) return;
@@ -451,6 +591,10 @@
 
   function offerForm(offer) {
     const o = offer || { currency: 'EUR' };
+    const fieldsFor = (keys) =>
+      OFFER_FIELDS.filter(([key]) => keys.includes(key)).map(
+        ([key, label, type, req]) => field('f-' + key, label, type, o[key], req),
+      );
     const form = h(
       'form',
       {
@@ -460,58 +604,122 @@
           guard(() => saveOffer(offer));
         },
       },
-      h('h2', {}, offer ? 'Edit offer ' + offer.id : 'New offer'),
       h(
         'div',
-        { class: 'grid' },
-        OFFER_FIELDS.map(([key, label, type, req]) =>
-          field('f-' + key, label, type, o[key], req),
+        { class: 'section' },
+        h('h3', {}, 'Details'),
+        h(
+          'div',
+          { class: 'grid' },
+          fieldsFor([
+            'title_sr',
+            'title_en',
+            'category_sr',
+            'category_en',
+            'location_sr',
+            'location_en',
+          ]),
         ),
       ),
-      h('label', { for: 'f-currency' }, 'Currency'),
       h(
-        'select',
-        { id: 'f-currency' },
-        ['EUR', 'RSD'].map((c) =>
-          h('option', { value: c, selected: o.currency === c }, c),
+        'div',
+        { class: 'section' },
+        h('h3', {}, 'Dates and places'),
+        h(
+          'div',
+          { class: 'grid' },
+          fieldsFor([
+            'startDate',
+            'endDate',
+            'applicationDeadline',
+            'availablePlaces',
+          ]),
         ),
       ),
       h(
         'div',
-        { class: 'check' },
-        h('input', {
-          id: 'f-soon',
-          type: 'checkbox',
-          checked: !!o.isPriceComingSoon,
-        }),
-        h('label', { for: 'f-soon' }, 'Price coming soon'),
+        { class: 'section' },
+        h('h3', {}, 'Price'),
+        h(
+          'div',
+          { class: 'grid' },
+          fieldsFor(['priceAmount']),
+          h(
+            'div',
+            {},
+            h('label', { for: 'f-currency' }, 'Currency'),
+            h(
+              'select',
+              { id: 'f-currency' },
+              ['EUR', 'RSD'].map((c) =>
+                h('option', { value: c, selected: o.currency === c }, c),
+              ),
+            ),
+          ),
+        ),
+        h(
+          'div',
+          { class: 'check' },
+          h('input', {
+            id: 'f-soon',
+            type: 'checkbox',
+            checked: !!o.isPriceComingSoon,
+          }),
+          h('label', { for: 'f-soon' }, 'Price coming soon'),
+        ),
       ),
-      h('label', { for: 'f-description_sr' }, 'Description (SR)'),
-      h(
-        'textarea',
-        { id: 'f-description_sr', rows: 4 },
-        o.description_sr || '',
-      ),
-      h('label', { for: 'f-description_en' }, 'Description (EN)'),
-      h(
-        'textarea',
-        { id: 'f-description_en', rows: 4 },
-        o.description_en || '',
-      ),
-      h('h3', {}, 'Images (up to 5, first is the cover)'),
-      imageManager(o),
       h(
         'div',
-        { class: 'row' },
-        h('button', { id: 'offer-save', class: 'primary', type: 'submit' }, 'Save'),
+        { class: 'section' },
+        h('h3', {}, 'Description'),
+        h('label', { for: 'f-description_sr' }, 'Description (SR)'),
+        h(
+          'textarea',
+          { id: 'f-description_sr', rows: 5 },
+          o.description_sr || '',
+        ),
+        h('label', { for: 'f-description_en' }, 'Description (EN)'),
+        h(
+          'textarea',
+          { id: 'f-description_en', rows: 5 },
+          o.description_en || '',
+        ),
+      ),
+      h(
+        'div',
+        { class: 'section' },
+        h('h3', {}, 'Images'),
+        h('p', {}, 'Up to 5 pictures. The first one is the cover.'),
+        imageManager(o),
+      ),
+      h(
+        'div',
+        { class: 'row form-actions' },
         h(
           'button',
           { type: 'button', onclick: () => guard(showOffers) },
           'Cancel',
         ),
+        h(
+          'button',
+          { id: 'offer-save', class: 'primary', type: 'submit' },
+          offer ? 'Save changes' : 'Create offer',
+        ),
       ),
     );
-    view.replaceChildren(form);
+    view.replaceChildren(
+      pageHead(
+        offer ? offer.title_sr || 'Edit offer' : 'New offer',
+        offer ? 'Offer ' + offer.id : 'Fill in the details, then save.',
+        h(
+          'button',
+          { type: 'button', onclick: () => guard(showOffers) },
+          '← All offers',
+        ),
+        offer ? 'Edit offer' : 'Offers',
+      ),
+      form,
+    );
     $('f-title_sr').focus();
   }
 
@@ -540,27 +748,46 @@
   // ---- CSV import ----
 
   function showImport() {
-    const result = h('div', { 'aria-live': 'polite' });
+    const result = h('div', { class: 'result', 'aria-live': 'polite' });
     view.replaceChildren(
-      h('h2', {}, 'CSV import'),
+      pageHead(
+        'CSV import',
+        'Add or update many offers at once from a spreadsheet export.',
+      ),
       h(
         'div',
         { class: 'card' },
         h(
-          'p',
-          {},
-          'Header row required. Columns: title_sr, title_en, priceAmount, currency, category_sr, category_en, location_sr, location_en, startDate, endDate, description_sr, description_en, imageUrl, imageUrl2–5, availablePlaces, applicationDeadline, isPriceComingSoon.',
+          'div',
+          { class: 'section' },
+          h('h3', {}, 'File format'),
+          h(
+            'p',
+            {},
+            'A header row is required. Columns: ',
+            h(
+              'span',
+              { class: 'mono' },
+              'title_sr, title_en, priceAmount, currency, category_sr, category_en, location_sr, location_en, startDate, endDate, description_sr, description_en, imageUrl, imageUrl2–5, availablePlaces, applicationDeadline, isPriceComingSoon',
+            ),
+            '.',
+          ),
+          h(
+            'p',
+            {},
+            'Rows matching an existing offer (same title_sr and startDate) are updated; others are inserted. Offers missing from the file are never deleted.',
+          ),
         ),
-        h(
-          'p',
-          {},
-          'Rows matching an existing offer (same title_sr and startDate) are updated; others are inserted. Offers missing from the file are never deleted.',
-        ),
-        h('label', { for: 'csv-file' }, 'CSV file'),
-        h('input', { id: 'csv-file', type: 'file', accept: '.csv,text/csv' }),
         h(
           'div',
-          { class: 'row' },
+          { class: 'section' },
+          h('h3', {}, 'Upload'),
+          h('label', { for: 'csv-file' }, 'CSV file'),
+          h('input', { id: 'csv-file', type: 'file', accept: '.csv,text/csv' }),
+        ),
+        h(
+          'div',
+          { class: 'row form-actions' },
           h(
             'button',
             {
@@ -579,14 +806,14 @@
                   say('Import finished', 'ok');
                   result.replaceChildren(
                     h(
-                      'p',
-                      {},
-                      'Inserted: ' +
-                        summary.inserted +
-                        ', updated: ' +
-                        summary.updated +
-                        ', failed: ' +
-                        summary.failed,
+                      'div',
+                      { class: 'row tight' },
+                      badge('Inserted: ' + summary.inserted, 'success'),
+                      badge('Updated: ' + summary.updated, 'success'),
+                      badge(
+                        'Failed: ' + summary.failed,
+                        summary.failed ? 'accent' : '',
+                      ),
                     ),
                     h(
                       'ul',
@@ -609,72 +836,70 @@
   async function showUsers() {
     const users = await request('GET', '/users');
     const me = store.get('username');
+    const admins = users.filter((u) => u.isAdmin).length;
     view.replaceChildren(
-      h('h2', {}, 'Users'),
-      h(
-        'div',
-        { class: 'row' },
+      pageHead(
+        'Users',
+        users.length +
+          (users.length === 1 ? ' account' : ' accounts') +
+          ' · ' +
+          admins +
+          (admins === 1 ? ' administrator' : ' administrators'),
         h(
           'button',
           { class: 'primary', type: 'button', onclick: () => userForm(null) },
           'New user',
         ),
       ),
-      h(
-        'table',
-        {},
-        h(
-          'thead',
-          {},
+      table(
+        ['Username', 'Name', 'Email', 'Role', 'Status', ''],
+        users.map((u) =>
           h(
             'tr',
             {},
-            ['Username', 'Name', 'Email', 'Role', 'Active', ''].map((t) =>
-              h('th', { scope: 'col' }, t),
-            ),
-          ),
-        ),
-        h(
-          'tbody',
-          {},
-          users.map((u) =>
             h(
-              'tr',
+              'td',
               {},
-              h('td', {}, u.username),
-              h('td', {}, [u.name, u.surname].filter(Boolean).join(' ')),
-              h('td', {}, u.email),
-              h('td', {}, u.isAdmin ? 'Admin' : 'User'),
-              h('td', {}, u.isActive ? 'Yes' : 'No'),
+              h('span', { class: 'cell-title' }, u.username),
+              u.username === me ? h('div', { class: 'cell-sub' }, 'You') : '',
+            ),
+            h('td', {}, [u.name, u.surname].filter(Boolean).join(' ')),
+            h('td', {}, u.email),
+            h('td', {}, u.isAdmin ? badge('Admin', 'accent') : badge('Member')),
+            h(
+              'td',
+              {},
+              u.isActive ? badge('Active', 'success') : badge('Inactive'),
+            ),
+            h(
+              'td',
+              { class: 'actions' },
               h(
-                'td',
-                {},
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    'aria-label': 'Edit ' + u.username,
-                    onclick: () => userForm(u),
-                  },
-                  'Edit',
-                ),
-                ' ',
-                u.username === me
-                  ? ''
-                  : h(
-                      'button',
-                      {
-                        type: 'button',
-                        class: 'danger',
-                        'aria-label': 'Delete ' + u.username,
-                        onclick: () => guard(() => removeUser(u)),
-                      },
-                      'Delete',
-                    ),
+                'button',
+                {
+                  type: 'button',
+                  class: 'sm',
+                  'aria-label': 'Edit ' + u.username,
+                  onclick: () => userForm(u),
+                },
+                'Edit',
               ),
+              u.username === me
+                ? ''
+                : h(
+                    'button',
+                    {
+                      type: 'button',
+                      class: 'sm danger',
+                      'aria-label': 'Delete ' + u.username,
+                      onclick: () => guard(() => removeUser(u)),
+                    },
+                    'Delete',
+                  ),
             ),
           ),
         ),
+        'No users yet.',
       ),
     );
   }
@@ -691,6 +916,20 @@
     const u = user || { isActive: true };
     const self = user && user.username === store.get('username');
     view.replaceChildren(
+      pageHead(
+        user ? user.username : 'New user',
+        self
+          ? 'This is your account. Your username, role and status cannot be changed here.'
+          : user
+            ? 'Update profile details, role or password.'
+            : 'Create a member or administrator account.',
+        h(
+          'button',
+          { type: 'button', onclick: () => guard(showUsers) },
+          '← All users',
+        ),
+        user ? 'Edit user' : 'Users',
+      ),
       h(
         'form',
         {
@@ -700,17 +939,15 @@
             guard(() => saveUser(user));
           },
         },
-        h('h2', {}, user ? 'Edit user' : 'New user'),
+        h('h3', {}, 'Account'),
         h('div', { class: 'grid' }, [
           field('u-username', 'Username', 'text', u.username, true),
           field('u-name', 'Name', 'text', u.name),
           field('u-surname', 'Surname', 'text', u.surname),
           field('u-email', 'Email', 'email', u.email, true),
-          field(
+          passwordField(
             'u-password',
             user ? 'New password (leave empty to keep)' : 'Password',
-            'password',
-            '',
             !user,
           ),
         ]),
@@ -738,12 +975,16 @@
         ),
         h(
           'div',
-          { class: 'row' },
-          h('button', { class: 'primary', type: 'submit' }, 'Save'),
+          { class: 'row form-actions' },
           h(
             'button',
             { type: 'button', onclick: () => guard(showUsers) },
             'Cancel',
+          ),
+          h(
+            'button',
+            { class: 'primary', type: 'submit' },
+            user ? 'Save changes' : 'Create user',
           ),
         ),
       ),
@@ -827,8 +1068,11 @@
   function enter() {
     $('login').hidden = true;
     view.hidden = false;
-    $('tabs').hidden = false;
-    $('logout').hidden = false;
+    $('sidebar').hidden = false;
+    document.body.classList.add('signed-in');
+    $('whoami').textContent = store.get('username')
+      ? 'Signed in as ' + store.get('username')
+      : '';
     openTab('offers');
   }
 
